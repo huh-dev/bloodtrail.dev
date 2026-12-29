@@ -1,21 +1,29 @@
+<div align="center">
+
+<img src="site/logo/icon.svg" alt="" width="88" height="88">
+
 # bloodtrail
 
-Session replay for your own app. When something breaks, see what the visitor did just before.
+**Session replay for your own app. When something breaks, see what the visitor did just before.**
 
-bloodtrail is a package, not a service. Your app gets a recorder, a replay player, a dashboard and one server route. Recordings go to your own storage and nowhere else.
+[Website](https://bloodtrail.dev) · [Docs](https://bloodtrail.dev/docs/) · [Privacy](https://bloodtrail.dev/docs/privacy/) · [Report a bug](https://github.com/huh-dev/bloodtrail.dev/issues)
 
-- **Private by default.** Everything people type is masked in their browser, before it is sent.
-- **Steps, not just video.** Pages, clicks, rage clicks and errors are marked on the timeline.
-- **It asks.** When something breaks, the visitor can write what happened. You read it next to the replay.
-- **Fits your app.** Your sign-in decides who can watch. The player goes on any page, such as a support ticket.
+[![License: MIT](https://img.shields.io/badge/license-MIT-DC1F3A)](LICENSE)
+![Recorder: 11 kB gzipped](https://img.shields.io/badge/recorder-11_kB_gzipped-DC1F3A)
 
-## Add it to a Next.js app
+</div>
 
-```sh
+Something breaks for a visitor, and all you have is an error message. bloodtrail shows you the clicks that led to it. It is a package, not a service: your app gets a recorder, a replay player, a dashboard and one server route. Recordings go to your own storage and nowhere else.
+
+## Quick start
+
+This is for Next.js. For anything else, see [other apps](#other-apps).
+
+```bash
 npm install bloodtrail
 ```
 
-**1. The server route.** `authorize` decides who may watch, so check your own session there.
+**1. Add the server route.** `authorize` decides who may watch, so check your own session there.
 
 ```ts
 // app/api/bloodtrail/[...path]/route.ts
@@ -29,12 +37,15 @@ const trail = createBloodtrail({
 
 export const GET = trail.handler;
 export const POST = trail.handler;
+export const PATCH = trail.handler;
 export const DELETE = trail.handler;
 ```
 
+`fileStorage` writes to a folder, so keep `data` out of git. On serverless hosting, use [Postgres](#storage) instead.
+
 If your middleware requires sign-in, let `POST /api/bloodtrail/trail` through, or visitors who are not signed in are not recorded.
 
-**2. The recorder**, in the layout around the pages you want recorded:
+**2. Add the recorder** to the layout around the pages you want recorded. Leave your admin pages out.
 
 ```tsx
 import { BloodtrailRecorder } from 'bloodtrail/react';
@@ -42,7 +53,7 @@ import { BloodtrailRecorder } from 'bloodtrail/react';
 <BloodtrailRecorder user={session?.userId ?? null} />
 ```
 
-**3. The dashboard**, on an admin page:
+**3. Add the dashboard** to an admin page:
 
 ```tsx
 import { ReplayDashboard } from 'bloodtrail/react';
@@ -50,37 +61,60 @@ import { ReplayDashboard } from 'bloodtrail/react';
 <ReplayDashboard style={{ height: '100dvh' }} />
 ```
 
-Or play a single visit anywhere: `<ReplayPlayer visit={ticket.visitId} style={{ height: 600 }} />`.
+Open your app in one tab and click around. The visit is in the dashboard a few seconds later. If it is not, see [what to check](https://bloodtrail.dev/docs/#if-no-visits-show-up).
 
 There is a complete app in [`examples/next`](examples/next).
 
+## How it works
+
+1. **Records the visit.** The recorder reads the page once, then sends only what changes, with the pointer, the scrolling and the clicks. It follows one browser tab. After 30 minutes without the visitor doing anything, the visit is over.
+2. **Masks what people type.** Every character becomes a star in their browser, before anything is sent.
+3. **Notices trouble.** It marks errors, and rage clicks: three clicks on the same thing within a second.
+4. **Asks the visitor.** When something breaks, they can write what happened. You read it next to the replay.
+5. **Shows you the steps.** Everything the visitor did is on one row below the replay. A button pressed 19 times is one stop, with a mark for each press.
+6. **Cleans up.** Visits are deleted after 14 days, and no more than 500 are kept. You can change both.
+
 ## Other apps
 
-The handler takes a web `Request` and returns a `Response`, so it works as it is in Hono, Bun, Remix, SvelteKit and Astro. For Express and plain Node, wrap it:
+| | |
+| --- | --- |
+| **Works as it is** | Next.js, Remix, SvelteKit, Astro, Hono, Bun, and others where a web `Request` goes in and a `Response` comes out |
+| **With `toNode`** | Express, Connect and plain Node |
+| **Pages** | React 18 or later, any other framework, or no bundler at all |
+
+The server part needs Node.js 20 or later. For Express and plain Node, wrap the handler:
 
 ```js
 import { createBloodtrail, fileStorage, toNode } from 'bloodtrail/server';
 
-const trail = createBloodtrail({ storage: fileStorage('data'), authorize: request => isAdmin(request) });
+const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: request => isAdmin(request.headers.get('cookie')), // yours
+});
+
 app.use('/api/bloodtrail', toNode(trail.handler));
 ```
 
 In the browser, without React:
 
 ```js
+// On the pages you want recorded
 import { start } from 'bloodtrail';
-import { mountDashboard, mountPlayer } from 'bloodtrail/player';
-
 start();
+```
+
+```js
+// On your admin page. Give #visits a height, and the dashboard fills it.
+import { mountDashboard } from 'bloodtrail/player';
 mountDashboard(document.querySelector('#visits'));
 ```
 
-Without a bundler, serve the folder `node_modules/bloodtrail/dist/browser` and import `recorder.js` and `player.js` from it. [`examples/node`](examples/node) does that.
+Without a bundler, serve the folder `node_modules/bloodtrail/dist/browser` and import `recorder.js` and `player.js` from it. [`examples/node`](examples/node) does that. The [docs](https://bloodtrail.dev/docs/) have the code for each server.
 
 ## Recorder
 
 | | |
-|---|---|
+| --- | --- |
 | `start({ endpoint, user, ask })` | Starts recording, or carries on with this tab's visit |
 | `stop()` | Stops, and forgets the visit in this tab |
 | `identify(user)` | Says who it is once you know, or `null` when they sign out. Someone else starts a new visit |
@@ -93,11 +127,41 @@ Without a bundler, serve the folder `node_modules/bloodtrail/dist/browser` and i
 
 **Consent.** Nothing is recorded until you call `start()` or `enabled` is true. If you need consent, wait for it: `<BloodtrailRecorder enabled={hasConsent} />`.
 
+## Player and dashboard
+
+The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits hit a problem and on which days, the problems themselves and the latest replays. From there you go to every replay, or to all visits with the same problem. A visit you delete goes to the trash, where you can restore it or delete it for good.
+
+To play a single visit anywhere, such as on a support ticket:
+
+```tsx
+import { ReplayPlayer } from 'bloodtrail/react';
+
+<ReplayPlayer visit={ticket.visitId} style={{ height: 600 }} />
+```
+
+Without React, use `mountPlayer` from `bloodtrail/player`.
+
+Both work from the keyboard: space plays and pauses, the arrow keys move through the replay and the list of visits, and `?` in the dashboard shows the rest.
+
+### Look
+
+The player and dashboard come with their own typeface, 19 kB that is only loaded where they are, and follow the system's light or dark setting. Set `theme="light"` or `theme="dark"` to choose, and these in your CSS. With a font of your own, such as `inherit`, theirs is not loaded:
+
+```css
+.replay { --bloodtrail-accent: #0a5; --bloodtrail-font: Inter, sans-serif; }
+```
+
+In the dashboard's settings each viewer can choose light or dark, turn the blood off and turn the keyboard shortcuts off. They can also hide the list of visits beside a replay. That is kept in their browser.
+
+They live in a shadow root, so your styles and theirs do not mix. Recorded pages play in a sandboxed frame where their scripts cannot run.
+
 ## Privacy
 
-- Everything typed is masked before it is sent. The one exception is what a visitor writes in bloodtrail's own question: that is kept, with email addresses and long numbers taken out.
+- Everything typed is masked before it is sent. The one exception is what a visitor writes in bloodtrail's own question: that is kept, with email addresses and long numbers taken out. In a replay you see where someone is typing and stars for the text. Numbers, dates, choices and sliders just say "hidden".
+- A recording shows when keys were pressed and how many characters there are, never which. For passwords and fields in `data-trail-mask` it shows only the length, once the visitor leaves the field.
 - Query strings and `#` parts are cut from page addresses and error messages, since they often carry tokens.
-- **Text on the page is recorded unless you mark it.** `data-trail-mask` hides the text in an element, and `data-trail-block` leaves the element out.
+- What is in a page but not shown on it is not sent: hidden fields, `<meta>` tags, the title, scripts and `onclick` handlers. They often carry tokens too.
+- **Text on the page is recorded unless you mark it.** `data-trail-mask` hides the text in an element, also in `title`, `alt` and the like, and `data-trail-block` leaves the element out. A page that repeats what someone types, such as a preview or a code editor that draws its own text, has it as text on the page, so mark that too.
 - Browsers that send Global Privacy Control are not recorded.
 - No cookies are set, and no IP addresses are stored. An id for the visit is kept in the tab's `sessionStorage`.
 
@@ -108,16 +172,16 @@ You still have to tell your visitors, and in many places ask them. That part is 
 `createBloodtrail(options)`:
 
 | Option | Default | |
-|---|---|---|
+| --- | --- | --- |
 | `storage` | required | Where recordings are kept |
 | `authorize(request)` | required | Who may watch and delete |
 | `path` | `/api/bloodtrail` | Where the handler is mounted. Set the same `endpoint` in the browser |
 | `origins` | none | Other sites that may send recordings |
-| `keepDays` | 14 | Older visits are deleted |
-| `maxVisits` | 500 | Only the latest are kept |
+| `keepDays` | 14 | Older visits are deleted, also from the trash |
+| `maxVisits` | 500 | No more than this are kept. The latest half always stays; of the older ones, those without a problem go first |
 | `maxVisitBytes` | 20 MB | A longer visit stops being recorded |
 
-It returns `handler`, and `visits({ user })`, `read(id)`, `remove(id)` and `sweep()` for your own code. Those do not call `authorize`. Old visits are deleted while there is traffic; if there might be none, call `sweep()` from a daily job.
+It returns `handler`, and `visits({ user })`, `read(id)`, `remove(id)` and `sweep()` for your own code. Those do not call `authorize`. `visits` also returns those in the trash, which have `trashed`, and `remove` deletes for good. Old visits are deleted while there is traffic; if there might be none, call `sweep()` from a daily job.
 
 Recording is open to anyone who can open your app, as with any analytics. Add your own rate limit to `POST /api/bloodtrail/trail` if you need one.
 
@@ -141,22 +205,38 @@ postgresStorage((text, params) => pool.query(text, params))
 
 **Anything else**: write an object with the five functions in [`Storage`](src/server/storage.ts).
 
-## Look
+## Supported browsers
 
-The player and dashboard use your page's font and follow the system's light or dark setting. Set `theme="light"` or `theme="dark"` to choose, and these in your CSS:
+| | Chrome and Edge | Firefox | Safari |
+| --- | --- | --- | --- |
+| **Visitors who are recorded** | 90 | 101 | 16.4 |
+| **Player and dashboard** | 111 | 121 | 17.4 |
 
-```css
-.replay { --bloodtrail-accent: #0a5; --bloodtrail-font: Inter, sans-serif; }
-```
+These versions and later. Only Chrome is tested automatically.
 
-They live in a shadow root, so your styles and theirs do not mix. Recorded pages play in a sandboxed frame where their scripts cannot run.
+## Run it locally
 
-## Work on it
+You need Node.js 24 and npm.
 
-```sh
+```bash
+git clone https://github.com/huh-dev/bloodtrail.dev.git
+cd bloodtrail.dev
 npm install
-npm run demo    # a shop to record on http://localhost:3000, the dashboard on /admin
-npm test
+npm run demo
 ```
 
-MIT. Recording and replay are done by [rrweb](https://github.com/rrweb-io/rrweb).
+The demo is a small shop at [localhost:3000](http://localhost:3000), with the dashboard at [localhost:3000/admin](http://localhost:3000/admin). Its Pay button is broken on purpose, so press it a few times and then watch yourself do it.
+
+## Contributing
+
+**Found a bug?** [Open an issue](https://github.com/huh-dev/bloodtrail.dev/issues) with the browser, the server you use and how to make it happen.
+
+**Found a way to see what should be masked, or to watch without permission?** Please [report it in private](SECURITY.md), not in an issue.
+
+**Changing the code?** Run `npm run check`, `npm test` and `npm run build` before you open a pull request. If you change the recorder or how replays are drawn, run `npm run test:browser` too. It needs Chrome, and `npm install --no-save playwright-core`.
+
+If bloodtrail helps you, you can [sponsor the project](https://buymeacoffee.com/huh_dev).
+
+## License
+
+[MIT](LICENSE). The recorder is bloodtrail's own. Replays are drawn by [rrweb](https://github.com/rrweb-io/rrweb), and [THIRD-PARTY.md](THIRD-PARTY.md) has the licenses of what is included.
