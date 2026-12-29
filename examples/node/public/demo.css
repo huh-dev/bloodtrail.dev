@@ -1,0 +1,28 @@
+:root { color-scheme: light; --ink: #1d2a22; --soft: #55645a; --line: #cfd8d1; --green: #17633f; --ground: #f7faf7; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.55 system-ui, sans-serif; }
+::selection { background: var(--green); color: #fff; }
+.note { margin: 0; padding: 10px 24px; background: var(--ink); color: #fff; font-size: 15px; }
+.note a { color: #fff; }
+header, main { width: min(880px, 100% - 48px); margin-inline: auto; }
+header { display: flex; justify-content: space-between; align-items: center; padding-block: 24px; }
+header a { color: inherit; }
+.name { font-weight: 700; font-size: 24px; text-decoration: none; }
+h1 { margin: 32px 0 24px; font-size: 34px; line-height: 1.15; text-wrap: balance; }
+.goods { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.goods li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 24px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.goods h2 { margin: 0; font-size: 20px; }
+.goods p { margin: 0; color: var(--soft); }
+.price { font-variant-numeric: tabular-nums; }
+button, .go { min-height: 46px; padding: 10px 20px; border: 1px solid var(--green); border-radius: 6px; background: transparent; color: var(--green); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; transition: background .15s, color .15s; }
+button:hover, .go:hover { background: #e2eee6; }
+button:active { background: #d2e4d8; }
+.main { background: var(--green); color: #fff; }
+.main:hover { background: #0f4a2e; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.end { display: flex; justify-content: flex-end; margin: 24px 0 48px; }
+form { display: grid; gap: 20px; max-width: 440px; margin-bottom: 48px; }
+label { display: grid; gap: 6px; font-weight: 600; }
+input { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid #849488; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
+@media (max-width: 560px) { .goods li { grid-template-columns: 1fr auto; } .goods button { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }

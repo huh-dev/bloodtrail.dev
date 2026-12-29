@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visits, demo shop</title>
+<link rel="icon" href="data:,">
+<style>html, body { height: 100%; margin: 0; font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+<div id="visits" style="height: 100%"></div>
+<script type="module">
+import { mountDashboard } from '/bloodtrail/player.js';
+// The open visit is kept in the address, so it can be shared.
+mountDashboard(document.getElementById('visits'), {
+  visit: location.hash.slice(1),
+  onVisitChange: id => history.replaceState(null, '', id ? '#' + id : location.pathname),
+});
+</script>
+</body>
+</html>

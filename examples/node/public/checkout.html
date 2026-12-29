@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout, demo shop</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/demo.css">
+<script type="module">
+import { start } from '/bloodtrail/recorder.js';
+start();
+</script>
+</head>
+<body>
+<p class="note">Type anything: it is masked before it leaves your browser. The Pay button is broken on purpose, so press it and you are asked what went wrong.</p>
+<header><a class="name" href="/">Demo shop</a><a href="/">Back to the shop</a></header>
+<main>
+  <h1>Checkout</h1>
+  <form aria-label="Checkout" autocomplete="off">
+    <p style="margin:0">To pay: <strong id="total"></strong></p>
+    <label>Name <input name="name"></label>
+    <label>Email <input name="email" type="email"></label>
+    <label>Card number <input name="card" inputmode="numeric"></label>
+    <button class="main" type="button" id="pay">Pay now</button>
+  </form>
+</main>
+<script>
+const sum = JSON.parse(sessionStorage.getItem('basket') ?? '[]').reduce((a, b) => a + b, 0);
+document.getElementById('total').textContent = '€' + sum.toFixed(2);
+const payment = {};
+// The bug to find: nobody ever set payment.card.
+document.getElementById('pay').addEventListener('click', () => { payment.card.charge(sum); });
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo shop</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/demo.css">
+<script type="module">
+import { start } from '/bloodtrail/recorder.js';
+start();
+</script>
+</head>
+<body>
+<p class="note">A made-up shop, recorded by bloodtrail. Add something, try to pay, then look at <a href="/admin" target="_blank" rel="noopener">the dashboard</a>.</p>
+<header><a class="name" href="/">Demo shop</a><a href="/checkout">Basket (<span id="count">0</span>)</a></header>
+<main>
+  <h1>Coffee beans</h1>
+  <ul class="goods">
+    <li><div><h2>House blend</h2><p>Chocolate and hazelnut</p></div><span class="price">€9.00</span><button data-price="9">Add house blend</button></li>
+    <li><div><h2>Ethiopia</h2><p>Light roast, citrus</p></div><span class="price">€12.50</span><button data-price="12.5">Add Ethiopia</button></li>
+    <li><div><h2>Decaf</h2><p>Mild, for the evening</p></div><span class="price">€10.00</span><button data-price="10">Add decaf</button></li>
+  </ul>
+  <p class="end"><a class="go main" href="/checkout">Go to checkout</a></p>
+</main>
+<script>
+const basket = JSON.parse(sessionStorage.getItem('basket') ?? '[]');
+const show = () => { document.getElementById('count').textContent = basket.length; };
+document.querySelectorAll('[data-price]').forEach(b => b.addEventListener('click', () => {
+  basket.push(Number(b.dataset.price));
+  sessionStorage.setItem('basket', JSON.stringify(basket));
+  show();
+}));
+show();
+</script>
+</body>
+</html>
