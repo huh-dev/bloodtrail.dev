@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { appendFile, readdir, readFile, utimes, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createBloodtrail, fileStorage, toNode, type BloodtrailOptions, type Recording, type Storage } from '../src/server/index.ts';
+import { MAX_MARKS } from '../src/server/visits.ts';
+import { app, batch, folder, ID, OTHER, STEPS } from './helpers.ts';
+
+test('watching and deleting need permission, on every route', async () => {
+  const { send, call, list } = app(fileStorage(await folder()));
+  await send(batch('a1'));
+  for (const [method, path] of [['GET', '/visits'], ['GET', '/visits/' + ID], ['DELETE', '/visits/' + ID]] as const) assert.equal((await call(method, path)).status, 403);
+  assert.equal((await list()).length, 1);
+  assert.throws(() => createBloodtrail({ storage: fileStorage('x') } as unknown as BloodtrailOptions), /authorize/);
+});
+
+test('only the app itself and listed sites may send', async () => {
+  const { call, send } = app(fileStorage(await folder()), { origins: ['https://www.example.com/'] });
+  assert.equal((await call('POST', '/trail', {}, batch('a1'))).status, 403);
+  for (const origin of ['http://evil.test', 'http://app.test.evil.test', 'null', 'https://example.com']) assert.equal((await send(batch('a1'), { origin })).status, 403, origin);
+  const ok = await send(batch('a1'), { origin: 'https://www.example.com' });
+  assert.equal(ok.status, 204);
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'https://www.example.com');
+  assert.equal((await send(batch('a2'), { origin: 'https://public.test', 'x-forwarded-host': 'public.test' })).status, 204);
+});
+
+test('anything that is not a batch is refused, and nothing is written', async () => {
+  const dir = await folder(), { send, call } = app(fileStorage(dir));
+  for (const body of ['', '{', '[]', 'null', batch('a1', { visit: '../../../../etc/passwd' }), batch('a1', { visit: ID.toUpperCase() }), batch('../x'), batch('')]) assert.equal((await send(body)).status, 400, body.slice(0, 50));
+  assert.equal((await send('x'.repeat(4 * 1024 * 1024 + 1))).status, 413);
+  assert.deepEqual(await readdir(dir), []);
+  assert.equal((await call('GET', '/visits/..%2F..%2Fx', { cookie: 'admin' })).status, 404);
+  assert.equal((await call('GET', '/trail')).status, 405);
+  assert.equal((await call('GET', '/nothing')).status, 404);
+});
+
+test('strange steps and events are left out, the rest is kept', async () => {
+  const { send, read } = app(fileStorage(await folder()));
+  const body = batch('a1', { steps: [...STEPS, { at: 'x', kind: 'click', text: '' }, { at: 1, kind: 'nope', text: '' }, null, { at: 3000, kind: 'click', text: 'y'.repeat(999) }], events: [null, 5, { type: 3 }, { type: 3, timestamp: 5 }] }) + '\n{"half';
+  assert.equal((await send(body)).status, 204);
+  const r = await read();
+  assert.equal(r.steps.length, 4);
+  assert.equal(r.steps[3]!.text.length, 300);
+  assert.deepEqual(r.events, [{ type: 3, timestamp: 5 }]);
+});
+
+test('an error long after a click is not put down to it, and marks have a limit', async () => {
+  const { send, list } = app(fileStorage(await folder()));
+  await send(batch('a1', { steps: [{ at: 1000, kind: 'click', text: 'Pay' }, { at: 6001, kind: 'error', text: 'x' }, ...Array.from({ length: 80 }, () => ({ at: 7000, kind: 'error', text: 'x' }))] }));
+  const [v] = await list();
+  assert.equal(v!.after, '');
+  assert.equal(v!.errors, 81);
+  assert.equal(v!.marks.length, MAX_MARKS);
+});
+
+test('half a line after a crash does no harm, and batches without a visit are cleaned up', async () => {
+  const dir = await folder(), { send, read, trail } = app(fileStorage(dir));
+  await send(batch('a1'));
+  await appendFile(join(dir, ID + '.ndjson'), '\n{"key":"a2","st');
+  await send(batch('a3'));
+  assert.equal((await read()).steps.length, 6);
+  await writeFile(join(dir, OTHER + '.ndjson'), '\n{}');
+  await writeFile(join(dir, 'notes.txt'), 'mine');
+  await utimes(join(dir, OTHER + '.ndjson'), 1, 1);
+  await trail.sweep();
+  assert.deepEqual((await readdir(dir)).sort(), [ID + '.json', ID + '.ndjson', 'notes.txt']);
+  assert.match(await readFile(join(dir, ID + '.json'), 'utf8'), /"clicks":2/);
+});
+
+test('a storage that fails gives a 500, not a crash', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  const { send } = app({ update: () => Promise.reject(new Error('disk full')) } as unknown as Storage);
+  assert.equal((await send(batch('a1'))).status, 500);
+  assert.equal(log.mock.callCount(), 1);
+});
+
+test('works behind node:http, compressed and mounted anywhere', async () => {
+  const trail = createBloodtrail({ storage: fileStorage(await folder()), authorize: () => true, path: 'internal/replay/' });
+  const server = createServer(toNode(trail.handler)).listen(0, '127.0.0.1');
+  await new Promise(r => server.once('listening', r));
+  try {
+    const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+    assert.equal((await fetch(base + '/internal/replay/trail', { method: 'POST', headers: { origin: base }, body: batch('a1') })).status, 204);
+    const r = await fetch(base + '/internal/replay/visits/' + ID);
+    assert.equal(r.headers.get('content-encoding'), 'gzip');
+    assert.equal(((await r.json()) as Recording).steps.length, 3);
+    assert.equal((await fetch(base + '/internal/replay/visits/' + ID, { headers: { 'accept-encoding': 'gzip;q=0' } })).headers.get('content-encoding'), null);
+    assert.equal((await fetch(base + '/api/bloodtrail/visits')).status, 404);
+  } finally { server.close(); server.closeAllConnections(); }
+});
