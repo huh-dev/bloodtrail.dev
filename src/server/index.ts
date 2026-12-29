@@ -40,19 +40,32 @@ export interface Bloodtrail {
 /** The largest batch the recorder may send. */
 const MAX_BODY = 4 * 1024 * 1024, DAY = 86400e3, SWEEP_EVERY = 60e3;
 
-/** The body as text, or null if there is too much of it. */
-async function readBody(request: Request): Promise<{ text: string; bytes: number } | null> {
-  if (Number(request.headers.get('content-length')) > MAX_BODY) return null;
-  if (!request.body) return { text: '', bytes: 0 };
-  const reader = request.body.getReader(), decoder = new TextDecoder();
-  let text = '', bytes = 0;
+/** Everything in a stream, or null if there is too much of it. */
+async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array<ArrayBuffer> | null> {
+  const reader = stream.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return { text: text + decoder.decode(), bytes };
-    bytes += value.byteLength;
-    if (bytes > MAX_BODY) { await reader.cancel(); return null; }
-    text += decoder.decode(value, { stream: true });
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) { await reader.cancel(); return null; }
+    chunks.push(value);
   }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) { all.set(chunk, at); at += chunk.byteLength; }
+  return all;
+}
+
+/** The body as text. `bytes` is its size unpacked, which is also what the limit is for. */
+async function readBody(request: Request): Promise<{ text: string; bytes: number } | 'too much' | 'broken'> {
+  if (Number(request.headers.get('content-length')) > MAX_BODY) return 'too much';
+  let body = request.body ? await readAll(request.body) : new Uint8Array();
+  if (body?.[0] === 0x1f && body[1] === 0x8b) {
+    // Unpacked piece by piece, so a small body cannot grow without end.
+    try { body = await readAll(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))); } catch { return 'broken'; }
+  }
+  return body ? { text: new TextDecoder().decode(body), bytes: body.byteLength } : 'too much';
 }
 
 export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
@@ -83,7 +96,8 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     const headers = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Cache-Control': 'no-store' };
     const answer = (status: number) => new Response(null, { status, headers });
     const body = await readBody(request);
-    if (!body) return answer(413);
+    if (body === 'too much') return answer(413);
+    if (body === 'broken') return answer(400);
     const batch = readBatch(body.text);
     if (!batch) return answer(400);
     let full = false, isNew = false;

@@ -32,6 +32,8 @@ let rrweb: typeof import('@rrweb/record').record | null = null, stopRrweb: (() =
 let batches = 0, sending = false, steps: Step[] = [], events: string[] = [], size = 0;
 // Batches the server has not confirmed. They follow the visitor to the next page.
 let outbox: string[] = [];
+// The size of the batch on its way, if it gets there even when the page closes.
+let flying = 0;
 // What the visitor last did, to tell a break they noticed from one in the background.
 let acted = -Infinity, askSoon: ReturnType<typeof setTimeout> | undefined;
 let asking: { host: HTMLElement; field: HTMLTextAreaElement; back: Element | null } | null = null;
@@ -201,7 +203,14 @@ function pack() {
 }
 
 // `error` for redirects: a sign-in page answering 200 would look like the recording had arrived.
-const post = (body: string, keepalive: boolean) => fetch(endpoint + '/trail', { method: 'POST', body, keepalive, credentials: 'same-origin', redirect: 'error', headers: { 'Content-Type': 'text/plain' } });
+// No headers of our own, which would cost another site a second request. The server knows gzip by its first bytes.
+const post = (body: string | ArrayBuffer, keepalive: boolean) => fetch(endpoint + '/trail', { method: 'POST', body, keepalive, credentials: 'same-origin', redirect: 'error' });
+
+/** Compressed by the browser, away from the page's own thread. As it is, if it is short or the browser cannot. */
+async function squeeze(body: string): Promise<string | ArrayBuffer> {
+  if (body.length < 1000 || typeof CompressionStream === 'undefined') return body;
+  try { return await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); } catch { return body; }
+}
 
 async function flush() {
   if (done || !visit) return;
@@ -209,9 +218,14 @@ async function flush() {
   if (sending) return;
   sending = true;
   while (outbox.length && !done) {
-    const body = outbox[0]!, mine: Session | null = visit;
+    const body = outbox[0]!, small = await squeeze(body);
+    // Recording can have stopped meanwhile, and then nothing more may be sent.
+    if (outbox[0] !== body) continue;
+    const mine: Session | null = visit, bytes = typeof small === 'string' ? small.length : small.byteLength;
     let status = 0;
-    try { status = (await post(body, body.length < BEACON)).status; } catch { /* offline: try again later */ }
+    if (bytes < BEACON) flying = bytes;
+    try { status = (await post(small, bytes < BEACON)).status; } catch { /* offline: try again later */ }
+    flying = 0;
     // Refused for good, unless a new visit has started meanwhile.
     if ([401, 403, 404, 405, 413].includes(status) && visit === mine) {
       if (status !== 413) console.warn(`bloodtrail: ${endpoint}/trail answered ${status}, so this visit is not recorded. Check that the handler is mounted there${status === 403 ? ' and that this site is in `origins`' : ''}.`);
@@ -233,9 +247,10 @@ function leave() {
   pack();
   // Whatever is not confirmed is sent again from the next page. The server ignores repeats.
   save({ outbox });
-  let room = BEACON;
-  for (const body of outbox) {
-    if (body.length > room) continue;
+  // Not compressed: there is no time to wait for it.
+  let room = BEACON - flying;
+  for (const [i, body] of outbox.entries()) {
+    if (body.length > room || (i === 0 && flying)) continue;
     room -= body.length;
     post(body, true).catch(() => {});
   }

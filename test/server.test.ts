@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { createBloodtrail, fileStorage, toNode, type BloodtrailOptions, type Recording, type Storage } from '../src/server/index.ts';
 import { MAX_MARKS } from '../src/server/visits.ts';
 import { app, batch, folder, ID, OTHER, STEPS } from './helpers.ts';
@@ -34,6 +35,23 @@ test('anything that is not a batch is refused, and nothing is written', async ()
   assert.equal((await call('GET', '/visits/..%2F..%2Fx', { cookie: 'admin' })).status, 404);
   assert.equal((await call('GET', '/trail')).status, 405);
   assert.equal((await call('GET', '/nothing')).status, 404);
+});
+
+test('a compressed batch is read like any other, and its limits are those of what is in it', async () => {
+  const zip = (text: string) => new Uint8Array(gzipSync(text));
+  const { send, read } = app(fileStorage(await folder()), { maxVisitBytes: 5000 });
+  assert.equal((await send(zip(batch('a1', { user: 'Zoë 😀' })))).status, 204);
+  const r = await read();
+  assert.equal(r.visit.user, 'Zoë 😀');
+  assert.equal(r.events.length, 2);
+  // The same batch again, not compressed, as when the page closes halfway.
+  assert.equal((await send(batch('a1', { user: 'Zoë 😀' }))).status, 204);
+  assert.equal((await read()).steps.length, 3);
+  assert.equal((await send(zip(batch('a2', { events: [{ type: 3, timestamp: 1, data: 'x'.repeat(5000) }] })))).status, 413);
+  assert.equal((await send(zip('x'.repeat(200 * 1024 * 1024)))).status, 413);
+  assert.equal((await send(zip(batch('a3')).slice(0, 60))).status, 400);
+  assert.equal((await send(new Uint8Array([0x1f, 0x8b, 1, 2, 3]))).status, 400);
+  assert.equal((await read()).steps.length, 3);
 });
 
 test('strange steps and events are left out, the rest is kept', async () => {
