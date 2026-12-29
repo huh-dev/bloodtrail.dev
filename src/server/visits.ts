@@ -1,0 +1,87 @@
+// What the recorder sends, checked, and how it adds up to a visit. Nothing here touches storage.
+import type { ReplayEvent, Step, StepKind, Visit } from '../types.ts';
+
+const MAX_TEXT = 300, MAX_REPORT = 500, MAX_STEPS = 2000;
+/** A break this soon after a click is put down to that click. */
+const SOON = 5000;
+/** The list sends each visit's marks, so there are not endless ones. */
+export const MAX_MARKS = 60;
+const KINDS = new Set<unknown>(['page', 'click', 'rage', 'error', 'fill', 'submit', 'report']);
+
+/** What a storage keeps for each batch the recorder sent. */
+export interface StoredBatch { key: string; steps: Step[]; events: ReplayEvent[] }
+
+/** What a storage keeps for each visit. Only `visit` is ever shown. */
+export interface StoredVisit {
+  visit: Visit;
+  /** The batches it already has, so a resend is harmless. */
+  keys: string[];
+  bytes: number;
+  /** The latest click, for `visit.after`. */
+  clicked: Step | null;
+}
+
+export interface Batch extends StoredBatch { visit: string; user: string; browser: string; width: number }
+
+/** Visit ids can become file names, so nothing but 32 lowercase hex digits gets through. */
+export const validId = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
+
+const cut = (text: unknown, max: number) => {
+  if (typeof text !== 'string') return '';
+  // Not in the middle of an emoji.
+  return text.length <= max ? text : text.slice(0, max).replace(/[\ud800-\udbff]$/, '');
+};
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isTime = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
+
+function parse(text: string): unknown {
+  try { return JSON.parse(text); } catch { return undefined; }
+}
+
+/** Reads a request body: a JSON line about the batch, then one rrweb event a line. Null if it is not ours. */
+export function readBatch(body: string): Batch | null {
+  const [first = '', ...lines] = body.split('\n');
+  const head = parse(first);
+  if (!isObject(head) || !validId(head.visit)) return null;
+  if (typeof head.key !== 'string' || !/^[\w-]{1,40}$/.test(head.key)) return null;
+  if (!Array.isArray(head.steps) || head.steps.length > MAX_STEPS) return null;
+  const steps: Step[] = [];
+  for (const s of head.steps as unknown[]) {
+    if (!isObject(s) || !KINDS.has(s.kind) || !isTime(s.at)) continue;
+    steps.push({ at: s.at, kind: s.kind as StepKind, text: cut(s.text, s.kind === 'report' ? MAX_REPORT : MAX_TEXT) });
+  }
+  const events: ReplayEvent[] = [];
+  for (const line of lines) {
+    const e = parse(line);
+    if (isObject(e) && typeof e.type === 'number' && isTime(e.timestamp)) events.push(e as unknown as ReplayEvent);
+  }
+  return {
+    visit: head.visit, key: head.key, user: cut(head.user, 100), browser: cut(head.browser, 60),
+    width: isTime(head.width) ? head.width : 0, steps, events,
+  };
+}
+
+/** The visit with one more batch counted in. */
+export function addBatch(found: StoredVisit | null, batch: Batch, got: number, bytes: number): StoredVisit {
+  const v: Visit = found ? { ...found.visit, marks: [...found.visit.marks] } : {
+    id: batch.visit, user: '', first: got, last: got, browser: batch.browser, width: batch.width, entry: '',
+    pages: 0, clicks: 0, rages: 0, errors: 0, error: '', after: '', rage: '', reports: 0, report: '', from: 0, to: 0, marks: [],
+  };
+  let clicked = found?.clicked ?? null;
+  v.last = Math.max(v.last, got);
+  if (batch.user) v.user = batch.user;
+  for (const s of batch.steps) {
+    if (!v.from || s.at < v.from) v.from = s.at;
+    v.to = Math.max(v.to, s.at);
+    if ((s.kind === 'page' || s.kind === 'error' || s.kind === 'rage' || s.kind === 'report') && v.marks.length < MAX_MARKS) v.marks.push({ at: s.at, kind: s.kind });
+    if (s.kind === 'page' && !v.pages++) v.entry = s.text;
+    if (s.kind === 'click') { v.clicks++; clicked = s; }
+    if (s.kind === 'rage' && !v.rages++) v.rage = s.text;
+    if (s.kind === 'report') { v.reports++; v.report = s.text; }
+    if (s.kind === 'error' && !v.errors++) {
+      v.error = s.text;
+      v.after = clicked && clicked.at <= s.at && s.at - clicked.at <= SOON ? clicked.text : '';
+    }
+  }
+  return { visit: v, keys: [...found?.keys ?? [], batch.key], bytes: (found?.bytes ?? 0) + bytes, clicked };
+}
