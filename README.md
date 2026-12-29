@@ -1,10 +1,6 @@
 <div align="center">
 
-<img src="site/logo/icon.svg" alt="" width="88" height="88">
-
-# bloodtrail
-
-**Session replay for your own app. When something breaks, see what the visitor did just before.**
+<img src=".github/banner.png" alt="bloodtrail: session replay for your own app. When something breaks, watch the clicks that led to it." width="100%">
 
 [Website](https://bloodtrail.dev) · [Docs](https://bloodtrail.dev/docs/) · [Privacy](https://bloodtrail.dev/docs/privacy/) · [Report a bug](https://github.com/huh-dev/bloodtrail.dev/issues)
 
