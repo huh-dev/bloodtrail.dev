@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Puts the site from GitHub Actions live. Installed on the server as /home/bloodtrail/bin/bloodtrail-deploy, and the only
+# thing the Actions deploy key may run (forced command in ~/.ssh/authorized_keys). After changing it here, copy it there.
+# Usage: ssh bloodtrail@server <commit sha> < site.tgz    (site.tgz holds the contents of site/)
+set -euo pipefail
+
+say() { echo "[deploy] $*"; }
+
+# Asks nginx on this server itself, so it does not depend on DNS or the certificate.
+healthy() {
+  for page in / /docs/ /site.css; do
+    curl -fsSk -m 10 --retry 3 --retry-all-errors -o /dev/null --resolve bloodtrail.dev:443:127.0.0.1 "https://bloodtrail.dev$page" || return 1
+  done
+}
+
+main() {
+  local sha=${SSH_ORIGINAL_COMMAND:-${1:-}}
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || { say "expected a full commit sha"; exit 2; }
+
+  exec 9>"$HOME/.bloodtrail-deploy.lock"
+  flock -w 300 9 || { say "another deploy is still running"; exit 1; }
+
+  cd "$HOME/htdocs"
+  local live=bloodtrail.dev
+
+  say "receiving $sha"
+  rm -rf incoming
+  mkdir incoming
+  tar -xzf - -C incoming --no-same-permissions
+  [[ -s incoming/index.html && -s incoming/docs/index.html ]] || { say "the site is incomplete"; exit 1; }
+  chmod -R u=rwX,g=rwX,o= incoming
+
+  say "going live"
+  rm -rf previous
+  mv "$live" previous
+  mv incoming "$live"
+  if healthy; then
+    say "live: $sha"
+    return
+  fi
+
+  say "the new version does not answer, going back"
+  rm -rf failed
+  mv "$live" failed
+  mv previous "$live"
+  healthy && say "the previous version is back" || say "THE SITE IS DOWN: the previous version does not answer either"
+  exit 1
+}
+
+main "$@"

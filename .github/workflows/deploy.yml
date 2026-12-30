@@ -1,0 +1,51 @@
+# Every push to main that changes the site is put live on the server. The server side is deploy/bloodtrail-deploy.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/deploy.yml']
+  # Also how stars.yml puts a new number of stars live: a push made by a workflow does not start another one.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a running one is never cut off halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Links, ids and headers. It needs no packages, and there is nothing to build.
+      - run: node --test test/site.test.ts
+
+      - name: Pack the site
+        run: tar -czf "$RUNNER_TEMP/site.tgz" --exclude=./trail -C site .
+
+      - name: Put it live
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
+          echo '109.230.219.158 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG/bu9OtK4egozg5xqDnsB7P/Pk6TurT3FZyaJSsyPYL' > "$RUNNER_TEMP/known_hosts"
+          ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ServerAliveInterval=30 \
+            bloodtrail@109.230.219.158 "$GITHUB_SHA" < "$RUNNER_TEMP/site.tgz"
+
+      - name: Check the public site
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://bloodtrail.dev/

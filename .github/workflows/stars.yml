@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 jobs:
   stars:
     runs-on: ubuntu-latest
@@ -21,3 +22,5 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -am 'Update the number of stars on the site'
           git push
+          gh workflow run deploy.yml --ref main
+        env: { GH_TOKEN: '${{ github.token }}' }
