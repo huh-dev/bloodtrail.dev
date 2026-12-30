@@ -274,6 +274,8 @@ import { postgresSchema, postgresStorage } from 'bloodtrail/server';
 postgresStorage((text, params) => pool.query(text, params))
 ```
 
+**DigitalOcean Spaces, Wasabi or S3**, for one server process without a disk that stays: the docs have [a storage to copy into your app](https://bloodtrail.dev/docs/#buckets).
+
 **Anything else**: write an object with the five functions in [`Storage`](src/server/storage.ts).
 
 ## Supported browsers

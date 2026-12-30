@@ -1,0 +1,296 @@
+/* The docs and the about page. site.css comes first. */
+/* The mark, very large and faint, stays in place while the page moves over it. A phone sees only its left side. */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: 100vh; pointer-events: none; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='9 2 46 68'><path fill='%23dc1f3a' fill-opacity='.042' fill-rule='evenodd' d='M15.42 40.94A6 6 0 0 1 17.1 45.1V53.9A3.1 3.1 0 0 0 23.3 53.9V49.5A2.4 2.4 0 0 1 28.1 49.5V66.1A3.9 3.9 0 0 0 35.9 66.1V49.5A2.4 2.4 0 0 1 40.7 49.5V59.9A3.1 3.1 0 0 0 46.9 59.9V45.1A6 6 0 0 1 48.58 40.94A23 23 0 1 0 15.42 40.94ZM22.2 13.8Q22.2 11.2 24.46 12.48L44.32 23.72Q46.58 25 44.32 26.28L24.46 37.52Q22.2 38.8 22.2 36.2Z'/></svg>") no-repeat right max(-60px, 50vw - 760px) top 3vh / auto 124vh; }
+main, .side, footer { position: relative; }
+.text h2, .open h1 { color: var(--ink); font: 500 clamp(34px, 3.200vw, 46px)/1.2 var(--head); text-wrap: balance; }
+.intro { margin-top: 14px; color: var(--ink); text-wrap: pretty; }
+
+/* The icons are in icons.svg. Those of a page have drips, which run a little further when you are on it or point at it. */
+.ic { flex: none; width: 20px; height: 20px; fill: currentColor; }
+.drips { width: 24px; height: 26px; }
+.run { transform: scaleY(.72); transform-origin: 0 15px; }
+:is(a:hover, [aria-current], h1) .run { transform: none; }
+
+/* Docs: the chapters and their parts on one line beside the text, like the row below a replay. The blood runs down it as you read. */
+.docs { display: grid; grid-template-columns: 290px minmax(0, 850px); gap: 0 var(--gap); padding: 60px var(--gutter) 0; }
+.side { position: sticky; top: 0; align-self: start; max-height: 100vh; margin-top: -24px; padding: 24px 0; overflow-y: auto; scrollbar-width: thin; }
+/* Below the header while that is back. */
+header.back ~ .docs .side { top: 92px; max-height: calc(100vh - 92px); }
+.side ul { margin: 0; padding: 0; list-style: none; }
+.side a { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; align-items: center; min-height: 44px; color: var(--ink-2); line-height: 1.35; text-decoration: none; transition: color .15s; }
+.side a:focus-visible { outline-offset: -2px; }
+.side > ul > li > a { min-height: 66px; font: 500 1.12em/1.2 var(--head); letter-spacing: .03em; text-transform: uppercase; }
+.side :is(a:hover, [aria-current]) { color: var(--ink); }
+.side i { display: grid; place-items: center; color: #777; transition: color .2s; }
+.side .past i { color: var(--red); }
+.side .ic { width: 18px; height: 18px; }
+.side .drips { width: 30px; height: 32px; }
+.side .short { display: none; }
+/* The line is a piece from each icon to the one before it. */
+.side a::before, .side a::after { content: ""; position: absolute; top: -11px; left: 17px; width: 2px; height: 20px; background: #35322f; }
+.side a::after { left: 16px; width: 4px; border-radius: 0 0 2px 2px; background: var(--red); transform: scaleY(0); transform-origin: top; }
+.side .past::after { transform: none; }
+.side > ul > li:first-child > a::before, .side > ul > li:first-child > a::after { display: none; }
+/* Only the chapter being read shows its parts, since all of them are longer than the window. docs.js moves .reading along, so without a script they all show.
+   The room at the top is for the first piece of the line, which reaches out of the list. */
+.side ul ul { margin-top: -11px; padding-top: 11px; overflow: hidden; }
+@media (scripting: enabled) {
+  .side li:not(.reading) > ul { height: 11px; visibility: hidden; }
+}
+/* The search, which search.js opens. It stays in place when the line is longer than the window. */
+.seek-open { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; margin-bottom: 8px; padding: 0 14px 0 9px; border: 0; background: var(--box); color: var(--ink-2); text-align: left; transition: color .15s, background .15s; }
+.seek-open:hover { background: var(--lift); color: var(--ink); }
+.seek-open:focus-visible { outline-offset: -2px; }
+.seek-open .ic { margin-right: 9px; }
+.seek-open kbd { margin-left: auto; color: var(--ink-3); font: inherit; }
+@media (hover: none) { .seek-open kbd { display: none; } }
+@media (scripting: none) { .seek-open { display: none; } }
+/* As wide as a line of text. The page behind it stays where it is. */
+html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
+.seek { width: min(100% - 32px, 720px); max-width: none; max-height: min(76vh, 680px); max-height: min(76dvh, 680px); margin: 12vh auto auto; padding: 0; border: 0; background: var(--box); color: var(--ink); overflow: hidden; }
+.seek[open] { display: flex; flex-direction: column; }
+.seek::backdrop { background: rgb(0 0 0 / .72); }
+.seek-field { flex: none; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 8px 0 22px; border-bottom: 2px solid var(--red); }
+.seek-field .ic { color: var(--red); }
+/* 16px, or a phone zooms in on it. */
+.seek input { flex: 1; min-width: 0; height: 62px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 16px; }
+.seek input:focus { outline: 0; }
+.seek input::placeholder { color: var(--ink-3); opacity: 1; }
+.seek button { min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--ink-2); transition: color .15s; }
+.seek button:hover { color: var(--ink); }
+.seek button:focus-visible { outline-offset: -2px; }
+.seek-found { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.seek-found a { position: relative; display: grid; grid-template-columns: 20px minmax(0, auto) minmax(0, 1fr); gap: 2px 14px; padding: 12px 22px; text-decoration: none; }
+.seek-found a[aria-selected="true"] { background: var(--lift); }
+.seek-found a[aria-selected="true"]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--red); }
+.seek-found .ic { width: 18px; height: 18px; margin-top: .25em; color: var(--ink-3); }
+.seek-found [aria-selected="true"] .ic { color: var(--red); }
+.seek-found b { font-weight: 700; }
+.seek-found small { color: var(--ink-2); font-size: inherit; text-align: right; }
+.seek-found span { grid-column: 2 / -1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ink-2); line-height: 1.5; overflow: hidden; overflow-wrap: anywhere; }
+.seek mark { background: none; color: var(--red-text); }
+.seek-none { padding: 20px 22px; color: var(--ink-2); overflow-wrap: anywhere; }
+/* The line of code that was found, lit by search.js. */
+.seek-line { position: absolute; left: 0; right: 0; pointer-events: none; }
+/* The search puts the focus on the title it leads to, for the keyboard and those who listen. */
+.text :is(h2, h3, h4):focus { outline: 0; }
+/* The parts of a chapter again, for where the line has only the chapters. docs.js makes it. */
+.parts-here { display: none; }
+
+.text { color: var(--ink-1); }
+.text .intro { max-width: 68ch; margin-bottom: 32px; }
+/* What the page is called is in the header already. */
+.text h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.text section + section { margin-top: 128px; }
+.text h2, .text h3, .text h4 { color: var(--ink); text-wrap: balance; scroll-margin-top: 24px; }
+.text h3 { margin: 64px 0 .7em; font: 500 1.3em/1.27 var(--head); letter-spacing: .04em; text-transform: uppercase; }
+.text h4 { margin: 36px 0 .5em; font: inherit; font-weight: 700; }
+.text h3 + h4 { margin-top: 24px; }
+.text p, .text li { max-width: 68ch; }
+.text p + p { margin-top: 16px; }
+.text ul { margin: 16px 0; padding-left: 20px; }
+.text li + li { margin-top: 8px; }
+.text li::marker { color: var(--red); }
+.text strong { color: var(--ink); font-weight: 700; }
+.text a { color: var(--ink); }
+.text :is(p, li, td) code { padding: 1px .5ch; border-radius: 2px; background: var(--lift); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.text .next { margin-top: 72px; }
+.next a { display: inline-flex; align-items: center; gap: 14px; min-height: 48px; text-decoration: none; }
+.next .ic { color: var(--red); }
+.next span { color: var(--ink-2); }
+.next b { color: var(--ink); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-lit); text-decoration-thickness: 1px; text-underline-offset: .28em; transition: text-decoration-color .15s; }
+.next a:hover b { text-decoration-color: var(--red); }
+
+/* Get started: what your app is made of. Everything for other apps is left out, without a script. */
+.picks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 20px 3ch; margin: 4px 0 40px; }
+.picks > span { color: var(--ink-2); }
+.picks .tabs { display: flex; margin: 0; }
+.picks label { letter-spacing: 0; text-transform: none; cursor: pointer; }
+.picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.picks .logo { width: 16px; height: 16px; margin-right: .8ch; vertical-align: -2px; fill: currentColor; }
+.picks label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 5px; }
+.text:has([value="next"]:checked) [data-server]:not([data-server~="next"]),
+.text:has([value="express"]:checked) [data-server]:not([data-server~="express"]),
+.text:has([value="hono"]:checked) [data-server]:not([data-server~="hono"]),
+.text:has([value="sveltekit"]:checked) [data-server]:not([data-server~="sveltekit"]),
+.text:has([value="astro"]:checked) [data-server]:not([data-server~="astro"]),
+.text:has([value="react"]:checked) [data-pages]:not([data-pages~="react"]),
+.text:has([value="plain"]:checked) [data-pages]:not([data-pages~="plain"]),
+.text:has([value="browser"]:checked) [data-pages]:not([data-pages~="browser"]) { display: none; }
+
+.text .with { margin: 28px 0 0; }
+.with + .code { margin-top: 18px; }
+.code { position: relative; margin: 20px 0; background: var(--box); }
+.code figcaption { min-height: 44px; padding: 14px 90px 0 22px; color: var(--ink-3); overflow-wrap: anywhere; }
+.code pre { margin: 0; padding: 14px 22px 20px; overflow-x: auto; scrollbar-width: thin; font: inherit; color: var(--ink); tab-size: 2; }
+.code pre:focus-visible { outline-offset: -2px; }
+.code pre code { overflow-wrap: normal; }
+.code .copy { position: absolute; top: 0; right: 0; min-height: 44px; margin: 4px 14px 0 0; padding: 0 8px; border: 0; background: var(--box); }
+.code .copy.stamp { min-height: 0; margin: 13px 16px 0 0; background: none; }
+.code:not(:has(figcaption)) pre { padding-block: 16px; padding-right: 96px; }
+
+.text table { width: 100%; margin: 20px 0; border-collapse: collapse; text-align: left; }
+.text th, .text td { padding: 12px 24px 12px 0; border-top: 1px solid var(--line); vertical-align: top; font-weight: 400; }
+.text thead th { padding-top: 0; border: 0; color: var(--ink-2); }
+.text :is(th, td):last-child { width: 100%; padding-right: 0; }
+.text tbody th { min-width: 150px; }
+.text th .ic { margin-right: 1.2ch; vertical-align: -4px; }
+.text th .ic:not(.red, .amber) { color: var(--ink-2); }
+.text .roomy tbody th { min-width: 250px; }
+.text td:not(:last-child) { min-width: 120px; }
+.text :is(tbody th, td:not(:last-child)) code { white-space: nowrap; }
+
+/* About and Privacy */
+.open { padding: 64px var(--gutter) 40px; }
+.open .intro { max-width: 64ch; }
+.prose p { max-width: 68ch; color: var(--ink-1); }
+.prose p + p { margin-top: 1em; }
+
+/* About: cards pinned to the page, with red thread between them. board.js draws the thread and moves the cards by --dx and --dy,
+   so where they hang is all here. Across is a part of the width, and down is in pixels. */
+.pinned { padding: 0 var(--gutter); }
+.told2 { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.told2 .hint { margin: 0; }
+.undo { min-height: 44px; padding: 0; border: 0; background: none; color: var(--red-text); transition: color .15s; }
+.undo:hover { color: var(--ink); }
+.board { --paper: #e9e2d4; --dark: #1b1817; --blood: #b3122c; position: relative; height: 890px; isolation: isolate; }
+.board > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.board path { fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; }
+.card { --dx: 0px; --dy: 0px; position: absolute; left: var(--x); top: var(--y); width: var(--w); padding: 36px 24px 22px; background: var(--paper); color: var(--dark); box-shadow: 0 10px 22px rgb(0 0 0 / .45); transform: translate(var(--dx), var(--dy)) rotate(var(--turn)); transform-origin: 50% 15px; transition: box-shadow .2s; }
+.card::before { content: ""; position: absolute; z-index: 1; left: 50%; top: 8px; width: 15px; height: 15px; margin-left: -7.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a9b, var(--red) 55%, #7a0f20); box-shadow: 0 4px 4px rgb(0 0 0 / .4); }
+.card h2 { margin-bottom: .4em; font: 500 1.3em/1.27 var(--head); letter-spacing: .04em; text-transform: uppercase; }
+.card p + p { margin-top: .8em; }
+.card a:not(.stamp) { text-decoration-color: var(--blood); }
+.card a:not(.stamp):hover { color: var(--blood); }
+.card :focus-visible { outline-color: var(--dark); }
+.card .small { color: #5f5852; }
+.card .what { margin: 2px 0 8px; color: var(--blood); overflow-wrap: anywhere; }
+/* Only while they can be moved. A finger still scrolls the page, and moves a card sideways. */
+.loose .card { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.loose .card.held { cursor: grabbing; box-shadow: 0 24px 40px rgb(0 0 0 / .6); }
+.error { --x: 32%; --y: 20px; --w: 34%; --turn: -1.2deg; }
+.error .what { font-size: 1.3em; line-height: 1.4; }
+.photo { --x: 1.5%; --y: 100px; --w: 25%; --turn: 1.6deg; }
+.typed { --x: 72%; --y: 90px; --w: 26%; --turn: 1.1deg; }
+.own { --x: 34%; --y: 285px; --w: 31%; --turn: .7deg; }
+.days { --x: 4%; --y: 510px; --w: 24%; --turn: -1.8deg; }
+.consent { --x: 33%; --y: 600px; --w: 26%; --turn: -1deg; }
+.none { --x: 74%; --y: 360px; --w: 24%; --turn: -1.4deg; }
+.made { --x: 65%; --y: 565px; --w: 33%; --turn: 1.3deg; }
+.card.photo { padding: 14px 14px 12px; background: #f4efe4; }
+.snap { position: relative; height: 210px; padding: 24px; background: #1d1b1a; color: #d8d2cb; }
+.snap b { font: 500 1.5em/1 var(--head); }
+.snap i { display: block; height: 26px; margin-top: 12px; border: 1px solid #56504d; border-radius: 3px; }
+.snap span { position: absolute; left: 24px; bottom: 26px; padding: 5px 16px; border-radius: 3px; background: #56504d; }
+.snap span::after { content: ""; position: absolute; inset: -14px -12px; border: 3px solid var(--red-lit); border-radius: 50%; }
+.photo p { margin-top: 10px; }
+.card.days { border-radius: 4px; background: #cfae78; }
+.days h2 { margin: 0; font: 400 58px/1.1 var(--big); letter-spacing: 0; }
+
+/* Privacy */
+.privacy .open { padding-bottom: 24px; }
+.privacy h1 { display: flex; align-items: center; gap: 20px; }
+.privacy h1 .ic { width: 42px; height: 46px; color: var(--red); }
+.privacy h2 { display: flex; align-items: center; gap: 14px; scroll-margin-top: 24px; }
+.privacy h2 .ic { width: 24px; height: 24px; color: var(--red); }
+/* Three lines of text that leave the browser, drawn by leave.js. The words stand beside their lines, so where they are is a part of
+   the picture's height, and the picture is never higher than the window. */
+.leaving { --high: 100vh; --high: 100svh; padding: 24px var(--gutter); }
+.pin { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: 0 32px; align-content: center; }
+.leaving canvas { display: block; width: 100%; max-width: calc((var(--high) - 40px) * 400 / 280); aspect-ratio: 400 / 280; background: linear-gradient(var(--red), var(--red)) 0 51.25% / 100% 2px no-repeat; image-rendering: pixelated; }
+.kinds { position: relative; line-height: 1.4; white-space: nowrap; }
+.kinds p { position: absolute; top: 9.6%; transform: translateY(-50%); }
+.kinds p:nth-child(2) { top: 23.9%; }
+.kinds p:nth-child(3) { top: 38.2%; }
+.kinds .edge { top: 51.1%; color: var(--red-text); }
+.kinds b { display: block; }
+.kinds span { color: var(--ink-2); }
+/* Too narrow for the words to stand beside it: they lie above the picture, in the order of its lines. */
+@media (max-width: 799px), (max-width: 1000px) and (min-height: 501px) {
+  .pin { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .leaving canvas { max-width: calc((var(--high) - 220px) * 400 / 280); }
+  .kinds { display: grid; gap: 6px; line-height: inherit; white-space: normal; }
+  .kinds p { position: static; transform: none; }
+  .kinds b { display: inline; }
+  .kinds .edge::before { content: ""; display: inline-block; width: 3ch; height: 2px; margin-right: 1ch; background: var(--red); vertical-align: .3em; }
+}
+/* Held in place while the lines fall. leave.js asks for the same height. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 380.02px) {
+  .leaving.held { height: calc(var(--high) * 3.2); padding-block: 0; }
+  .held .pin { position: sticky; top: 0; height: var(--high); }
+}
+/* What is masked beside what is recorded. */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); padding: 32px var(--gutter) 24px; }
+.two h2 { margin-bottom: 20px; color: #f2f2f2; font: 500 1.3em/1.27 var(--head); letter-spacing: .04em; text-transform: uppercase; }
+.two ul { margin: 0; padding: 0; list-style: none; }
+.two li { padding: 16px 0; border-top: 1px solid var(--line); color: var(--ink-1); }
+.two strong { color: var(--ink); font-weight: 700; }
+.two p { margin-top: 16px; color: var(--ink-2); }
+.short { padding-block: 40px 24px; }
+.short p { max-width: 60ch; margin: 0; color: var(--ink-1); }
+.privacy :is(p, li) code { padding: 1px .5ch; border-radius: 2px; background: var(--lift); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+@media (max-width: 1000px) {
+  /* One card below the other, on a single thread. */
+  .told2 { display: none; }
+  .board { display: grid; gap: 44px; height: auto; padding: 8px 0 24px; }
+  .card { position: relative; left: auto; top: auto; width: min(100%, 380px); }
+  .card:nth-of-type(even) { justify-self: end; }
+  .docs { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
+  /* The line lies above the text, with only the chapters on it. */
+  .side { position: static; max-height: none; margin: 0 0 32px; padding: 0; overflow: visible; }
+  .seek-open { position: static; margin-bottom: 16px; }
+  .side > ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .side ul ul, .side .long { display: none; }
+  .side .short { display: inline; }
+  .side > ul > li > a { display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 14px; letter-spacing: 0; text-transform: none; }
+  .side i { height: 44px; }
+  .side a::before, .side a::after { top: 24px; left: calc(-50% + 22px); width: calc(100% - 44px); height: 2px; }
+  .side a::after { top: 23px; height: 4px; border-radius: 0 2px 2px 0; }
+  .parts-here { display: block; margin-bottom: 28px; border-block: 1px solid var(--line); }
+  .parts-here summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; color: var(--ink); cursor: pointer; list-style: none; }
+  .parts-here summary::-webkit-details-marker { display: none; }
+  .parts-here summary .ic { color: var(--ink-2); }
+  .parts-here[open] summary .ic { transform: rotate(90deg); }
+  .parts-here a { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink-2); text-decoration: none; }
+  .parts-here a:hover { color: var(--ink); }
+  .parts-here a .ic { color: var(--red); }
+}
+@media (max-width: 700px) {
+  body::before { background-position: right -34vw top 3vh; background-size: auto 84vh; }
+  .open { padding-top: 40px; }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .two section + section { margin-top: 44px; }
+  .text section + section { margin-top: 88px; }
+  .text h3 { margin-top: 48px; }
+  .seek { margin-top: 16px; }
+  .seek-field { padding-left: 16px; }
+  .seek-found a { padding-inline: 16px; }
+  .seek-found small { grid-column: 2 / -1; text-align: left; }
+  .picks { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .picks .tabs + span { margin-top: 14px; }
+  .code pre { padding-inline: 16px; font-size: 13.5px; }
+  /* No name above it, so the copy button gets a line of its own. */
+  .code:not(:has(figcaption)) pre { padding-top: 48px; padding-right: 16px; }
+  .code figcaption { padding-left: 16px; }
+  /* Each row becomes a small block, with what it is called first. */
+  .text table, .text tbody, .text tr, .text tbody th, .text td { display: block; }
+  .text thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .text tr { padding: 12px 0; border-top: 1px solid var(--line); }
+  .text tbody th, .text td { padding: 0; border: 0; }
+  .text td { margin-top: 4px; }
+  .text :is(tbody th, td:not(:last-child)) code { white-space: normal; }
+  .text td:nth-child(2):not(:last-child)::before { content: "Default: "; color: var(--ink-2); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .run { transition: transform .35s var(--out); }
+  .side a::after { transition: transform .3s var(--out); }
+  /* Where a browser cannot do this to a height it does not know, the parts are just there. */
+  .side { interpolate-size: allow-keywords; transition: top .25s var(--out); }
+  .side ul ul { transition: height .3s var(--out), visibility .3s; }
+  .parts-here summary .ic { transition: transform .2s var(--out); }
+  .seek[open] { animation: seek .15s var(--out); }
+  @keyframes seek { from { opacity: 0; transform: translateY(-8px); } }
+  .picked :is(p, figure):is([data-server], [data-pages]) { animation: picked .15s ease-out; }
+  @keyframes picked { from { opacity: .25; } }
+}

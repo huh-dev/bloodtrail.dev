@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs, bloodtrail</title>
+<meta name="description" content="Add session replay to a Next.js, Express, Hono, SvelteKit or plain JavaScript app with bloodtrail: the recorder, the player, the dashboard, the server and storage.">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://bloodtrail.dev/docs/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Docs, bloodtrail">
+<meta property="og:description" content="Add session replay to a Next.js, Express, Hono, SvelteKit or plain JavaScript app with bloodtrail: the recorder, the player, the dashboard, the server and storage.">
+<meta property="og:url" content="https://bloodtrail.dev/docs/">
+<meta property="og:image" content="https://bloodtrail.dev/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="bloodtrail: open source session replay for your app">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../logo/icon.svg">
+<link rel="apple-touch-icon" href="../logo/touch-icon.png">
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/openmono-cond-500.woff2" as="font" type="font/woff2" crossorigin>
+<style>@view-transition { navigation: auto; }</style>
+<link rel="expect" href="#main" blocking="render">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../pages.css">
+<script src="../copy.js" defer></script>
+<script src="../header.js" defer></script>
+<script src="../bleed.js" defer></script>
+<script src="../docs.js" defer></script>
+<script src="../search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <!-- The worn edges of the name and the stamps. -->
+  <filter id="plate" x="-6%" y="-6%" width="112%" height="112%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency=".06 .09" numOctaves="2" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="ink-2" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency=".06 .09" numOctaves="2" seed="27" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+</svg>
+<header>
+  <a class="lockup" href="../" aria-label="bloodtrail, front page"><svg viewBox="9 2 46 68" aria-hidden="true"><path fill-rule="evenodd" d="M15.42 40.94A6 6 0 0 1 17.1 45.1V53.9A3.1 3.1 0 0 0 23.3 53.9V49.5A2.4 2.4 0 0 1 28.1 49.5V66.1A3.9 3.9 0 0 0 35.9 66.1V49.5A2.4 2.4 0 0 1 40.7 49.5V59.9A3.1 3.1 0 0 0 46.9 59.9V45.1A6 6 0 0 1 48.58 40.94A23 23 0 1 0 15.42 40.94ZM22.2 13.8Q22.2 11.2 24.46 12.48L44.32 23.72Q46.58 25 44.32 26.28L24.46 37.52Q22.2 38.8 22.2 36.2Z"/></svg><span>Bloodtrail</span></a>
+  <nav aria-label="Site"><a href="../privacy/">privacy</a><a href="../about/">about</a><a href="../docs/" aria-current="page">docs</a><a class="tag" href="https://github.com/huh-dev/bloodtrail.dev" target="_blank" rel="noopener" aria-label="Star bloodtrail on GitHub, 0 stars so far"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.900 6.100 6.600.900-4.800 4.600 1.200 6.600L12 17.600l-5.900 3.200 1.200-6.600L2.500 9.600l6.600-.9Z"/></svg><span>0</span></a></nav>
+</header>
+
+<div class="docs">
+  <nav class="side" aria-label="Docs"><button class="seek-open" aria-haspopup="dialog" aria-keyshortcuts="/ Control+K Meta+K"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#find"/></svg>Search<kbd aria-hidden="true">/</kbd></button><ul>
+    <li class="reading"><a class="past" href="#get-started"><i><svg class="ic drips" viewBox="0 0 24 26" aria-hidden="true"><use href="../icons.svg#start"/><use class="run" href="../icons.svg#start-run"/></svg></i><span class="long">Get started</span><span class="short">Start</span></a>
+      <ul>
+        <li><a href="#the-server-route"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#slabs"/></svg></i>The server route</a></li>
+        <li><a href="#the-recorder"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#record"/></svg></i>The recorder</a></li>
+        <li><a href="#the-dashboard"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#bars"/></svg></i>Where to watch</a></li>
+        <li><a href="#if-no-visits-show-up"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#find"/></svg></i>If no visits show up</a></li>
+      </ul>
+    </li>
+    <li><a href="#recorder"><i><svg class="ic drips" viewBox="0 0 24 26" aria-hidden="true"><use href="../icons.svg#recorder"/><use class="run" href="../icons.svg#recorder-run"/></svg></i>Recorder</a>
+      <ul>
+        <li><a href="#start-it"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#play"/></svg></i>Start it</a></li>
+        <li><a href="#record-only-the-moments"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#moment"/></svg></i>Only the moments</a></li>
+        <li><a href="#functions"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#code"/></svg></i>Functions</a></li>
+        <li><a href="#wait-for-consent"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#check"/></svg></i>Wait for consent</a></li>
+        <li><a href="#what-a-visit-is"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#window"/></svg></i>What a visit is</a></li>
+        <li><a href="#how-it-records"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#record"/></svg></i>How it records</a></li>
+        <li><a href="#what-it-writes-down"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#list"/></svg></i>What it writes down</a></li>
+        <li><a href="#the-question"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#report"/></svg></i>The question</a></li>
+        <li><a href="#link-a-visit-to-a-ticket"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#link"/></svg></i>Link a visit to a ticket</a></li>
+      </ul>
+    </li>
+    <li><a href="#player"><i><svg class="ic drips" viewBox="0 0 24 26" aria-hidden="true"><use href="../icons.svg#player"/><use class="run" href="../icons.svg#player-run"/></svg></i><span class="long">Player and dashboard</span><span class="short">Player</span></a>
+      <ul>
+        <li><a href="#dashboard"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#bars"/></svg></i>The dashboard</a></li>
+        <li><a href="#one-visit"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#play"/></svg></i>One visit</a></li>
+        <li><a href="#in-your-own-dashboard"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#window"/></svg></i>In your own dashboard</a></li>
+        <li><a href="#shortcuts"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#keys"/></svg></i>Shortcuts</a></li>
+        <li><a href="#change-it-later"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#sliders"/></svg></i>Change it later</a></li>
+        <li><a href="#look"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#drop"/></svg></i>Look</a></li>
+      </ul>
+    </li>
+    <li><a href="#server"><i><svg class="ic drips" viewBox="0 0 24 26" aria-hidden="true"><use href="../icons.svg#server"/><use class="run" href="../icons.svg#server-run"/></svg></i><span class="long">Server and storage</span><span class="short">Server</span></a>
+      <ul>
+        <li><a href="#options"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#sliders"/></svg></i>Options</a></li>
+        <li><a href="#source-maps"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#find"/></svg></i>Source maps</a></li>
+        <li><a href="#files"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#folder"/></svg></i>Files</a></li>
+        <li><a href="#postgres"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#database"/></svg></i>Postgres</a></li>
+        <li><a href="#buckets"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#bucket"/></svg></i>Spaces, Wasabi and S3</a></li>
+        <li><a href="#your-own-storage"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#plus"/></svg></i>Your own storage</a></li>
+        <li><a href="#use-recordings-in-your-own-code"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#code"/></svg></i>Use recordings in your own code</a></li>
+        <li><a href="#who-can-send-recordings"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#send"/></svg></i>Who can send recordings</a></li>
+      </ul>
+    </li>
+  </ul></nav>
+  <main id="main" class="text">
+<h1>Docs</h1>
+<section aria-labelledby="get-started">
+<h2 id="get-started">Get started</h2>
+<p class="intro">Add a server route, the recorder and a place to watch visits: our dashboard, or your own.</p>
+<!-- What is picked here decides which data-server and data-pages below are shown. The rules are in pages.css. -->
+<div class="picks">
+<span id="your-server">Your server</span><div class="tabs" role="radiogroup" aria-labelledby="your-server"><label><input type="radio" name="server" value="next" autocomplete="off" checked><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#nextjs"/></svg>Next.js</label><label><input type="radio" name="server" value="express" autocomplete="off"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#express"/></svg>Express and Node</label><label><input type="radio" name="server" value="hono" autocomplete="off"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#hono"/></svg>Hono</label><label><input type="radio" name="server" value="sveltekit" autocomplete="off"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#svelte"/></svg>SvelteKit</label><label><input type="radio" name="server" value="astro" autocomplete="off"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#astro"/></svg>Astro</label></div>
+<span id="your-pages" data-server="express hono sveltekit astro">Your pages</span><div class="tabs" role="radiogroup" aria-labelledby="your-pages" data-server="express hono sveltekit astro"><label><input type="radio" name="pages" value="react" autocomplete="off" checked><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#react"/></svg>React</label><label><input type="radio" name="pages" value="plain" autocomplete="off"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#javascript"/></svg>Without React</label><label><input type="radio" name="pages" value="browser" autocomplete="off"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#html5"/></svg>Without a bundler</label></div>
+</div>
+<div class="tabs with" role="group" aria-label="Package manager"><button data-with="npm" aria-pressed="true">npm</button><button data-with="pnpm" aria-pressed="false">pnpm</button><button data-with="yarn" aria-pressed="false">yarn</button><button data-with="bun" aria-pressed="false">bun</button></div>
+<figure class="code"><figcaption>Terminal</figcaption><pre tabindex="0"><code data-install="bloodtrail">npm install bloodtrail</code></pre></figure>
+<p>Needs Node 20 or later. Records in Chrome and Edge 90+, Firefox 101+ and Safari 16.4+. The dashboard needs Chrome or Edge 111+, Firefox 121+ or Safari 17.4+.</p>
+<h3 id="the-server-route">1. The server route</h3>
+<p><code>authorize</code> decides who may watch. Check your own session there.</p>
+<p data-server="express"><code>toNode</code> wraps the handler for Express, Connect and <code>node:http</code>.</p>
+<p data-server="hono sveltekit astro">The handler turns a web <code>Request</code> into a <code>Response</code>, so it also works in Bun and Remix.</p>
+<figure class="code" data-server="next"><figcaption>lib/bloodtrail.ts</figcaption><pre tabindex="0"><code>import { createBloodtrail, fileStorage } from 'bloodtrail/server';
+import { getSession } from '@/lib/session'; <i>// yours</i>
+
+export const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: async () =&gt; (await getSession())?.role === 'admin',
+});</code></pre></figure>
+<figure class="code" data-server="next"><figcaption>app/api/bloodtrail/[...path]/route.ts</figcaption><pre tabindex="0"><code>import { trail } from '@/lib/bloodtrail';
+
+export const GET = trail.handler;
+export const POST = trail.handler;
+export const PATCH = trail.handler;
+export const DELETE = trail.handler;</code></pre></figure>
+<figure class="code" data-server="express"><figcaption>server.js</figcaption><pre tabindex="0"><code>import { createBloodtrail, fileStorage, toNode } from 'bloodtrail/server';
+
+const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: request =&gt; isAdmin(request.headers.get('cookie')), <i>// yours</i>
+});
+
+app.use('/api/bloodtrail', toNode(trail.handler));</code></pre></figure>
+<figure class="code" data-server="hono"><figcaption>Hono</figcaption><pre tabindex="0"><code>import { createBloodtrail, fileStorage } from 'bloodtrail/server';
+
+const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: request =&gt; isAdmin(request.headers.get('cookie')), <i>// yours</i>
+});
+
+app.all('/api/bloodtrail/*', c =&gt; trail.handler(c.req.raw));</code></pre></figure>
+<figure class="code" data-server="sveltekit"><figcaption>src/routes/api/bloodtrail/[...path]/+server.ts</figcaption><pre tabindex="0"><code>import { createBloodtrail, fileStorage } from 'bloodtrail/server';
+
+const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: request =&gt; isAdmin(request.headers.get('cookie')), <i>// yours</i>
+});
+
+export const GET = ({ request }) =&gt; trail.handler(request);
+export const POST = GET;
+export const PATCH = GET;
+export const DELETE = GET;</code></pre></figure>
+<figure class="code" data-server="astro"><figcaption>src/pages/api/bloodtrail/[...path].ts</figcaption><pre tabindex="0"><code>import { createBloodtrail, fileStorage } from 'bloodtrail/server';
+
+const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: request =&gt; isAdmin(request.headers.get('cookie')), <i>// yours</i>
+});
+
+export const prerender = false;
+export const ALL = ({ request }) =&gt; trail.handler(request);</code></pre></figure>
+<p><code>fileStorage</code> writes to a folder: keep it out of git. On serverless hosting, use <a href="#postgres">Postgres</a>.</p>
+<p>If your middleware requires sign-in, let <code>POST /api/bloodtrail/trail</code> through.</p>
+<h3 id="the-recorder">2. The recorder</h3>
+<p data-server="next">Put it in the layout of the pages you want recorded, not your admin pages.</p>
+<p data-server="express hono sveltekit astro">Put it on the pages you want recorded, not your admin pages.</p>
+<p data-server="express hono sveltekit astro" data-pages="browser">Serve <code>node_modules/bloodtrail/dist/browser</code> from your own server, here at <code>/bloodtrail</code>.</p>
+<figure class="code" data-server="next"><figcaption>app/(shop)/layout.tsx</figcaption><pre tabindex="0"><code>import { BloodtrailRecorder } from 'bloodtrail/react';
+import { getSession } from '@/lib/session'; <i>// yours</i>
+
+export default async function Layout({ children }) {
+  const session = await getSession();
+  return &lt;&gt;&lt;BloodtrailRecorder user={session?.userId ?? null} /&gt;{children}&lt;/&gt;;
+}</code></pre></figure>
+<figure class="code" data-server="express hono sveltekit astro" data-pages="react"><figcaption>On the pages you want recorded</figcaption><pre tabindex="0"><code>import { BloodtrailRecorder } from 'bloodtrail/react';
+
+&lt;BloodtrailRecorder user={session?.userId ?? null} /&gt;</code></pre></figure>
+<figure class="code" data-server="express hono sveltekit astro" data-pages="plain"><figcaption>On the pages you want recorded</figcaption><pre tabindex="0"><code>import { start } from 'bloodtrail';
+
+start();</code></pre></figure>
+<figure class="code" data-server="express hono sveltekit astro" data-pages="browser"><figcaption>On the pages you want recorded</figcaption><pre tabindex="0"><code>&lt;script type="module"&gt;
+import { start } from '/bloodtrail/recorder.js';
+start();
+&lt;/script&gt;</code></pre></figure>
+<h3 id="the-dashboard">3. Where to watch</h3>
+<p>Put our dashboard on an admin page, or <a href="#in-your-own-dashboard">build the replays into your own</a>.</p>
+<figure class="code" data-server="next"><figcaption>app/admin/visits/page.tsx</figcaption><pre tabindex="0"><code>import { ReplayDashboard } from 'bloodtrail/react';
+
+export default function Visits() {
+  return &lt;ReplayDashboard style={{ height: '100dvh' }} /&gt;;
+}</code></pre></figure>
+<figure class="code" data-server="express hono sveltekit astro" data-pages="react"><figcaption>On your admin page</figcaption><pre tabindex="0"><code>import { ReplayDashboard } from 'bloodtrail/react';
+
+&lt;ReplayDashboard style={{ height: '100dvh' }} /&gt;</code></pre></figure>
+<figure class="code" data-server="express hono sveltekit astro" data-pages="plain"><figcaption>On your admin page</figcaption><pre tabindex="0"><code>import { mountDashboard } from 'bloodtrail/player';
+
+mountDashboard(document.querySelector('#visits'));</code></pre></figure>
+<figure class="code" data-server="express hono sveltekit astro" data-pages="browser"><figcaption>On your admin page</figcaption><pre tabindex="0"><code>&lt;script type="module"&gt;
+import { mountDashboard } from '/bloodtrail/player.js';
+mountDashboard(document.querySelector('#visits'));
+&lt;/script&gt;</code></pre></figure>
+<p data-server="express hono sveltekit astro" data-pages="plain browser">Give <code>#visits</code> a height.</p>
+<p>Click around in your app. The visit shows up a few seconds later.</p>
+<h3 id="if-no-visits-show-up">If no visits show up</h3>
+<p>Look for a status in the browser’s console. After a fix, open a new tab: a refused visit is not tried again.</p>
+<table class="roomy">
+<thead><tr><th scope="col">You see</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><th scope="row">401, or a redirect to sign-in</th><td>Let <code>POST /api/bloodtrail/trail</code> through your middleware.</td></tr>
+<tr><th scope="row">403</th><td>The page is on another site. Add it to <a href="#options"><code>origins</code></a>.</td></tr>
+<tr><th scope="row">404 or 405</th><td>Mount the handler, also for <code>POST</code>, and check that <code>path</code> and <code>endpoint</code> match.</td></tr>
+<tr><th scope="row">413</th><td>The visit is over <a href="#options"><code>maxVisitBytes</code></a>, one page is over 4 MB, or a proxy has a lower limit.</td></tr>
+<tr><th scope="row">Nothing at all</th><td><code>start()</code> was not called, or the browser sends <a href="../privacy/#who-is-not-recorded">Global Privacy Control</a>.</td></tr>
+<tr><th scope="row">“You do not have permission” in the dashboard</th><td><code>authorize</code> returned false for you.</td></tr>
+</tbody>
+</table>
+</section>
+<section aria-labelledby="recorder">
+<h2 id="recorder">Recorder</h2>
+<p class="intro">Runs in your visitors’ browsers, once you start it.</p>
+<h3 id="start-it">Start it</h3>
+<figure class="code"><figcaption>With React</figcaption><pre tabindex="0"><code>import { BloodtrailRecorder } from 'bloodtrail/react';
+
+&lt;BloodtrailRecorder user={session?.userId ?? null} /&gt;</code></pre></figure>
+<figure class="code"><figcaption>Without React</figcaption><pre tabindex="0"><code>import { start } from 'bloodtrail';
+
+start({ user: session?.userId ?? null });</code></pre></figure>
+<p>Both are safe to import on the server.</p>
+<table>
+<thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>endpoint</code></th><td><code>/api/bloodtrail</code></td><td>Where the server handler is mounted.</td></tr>
+<tr><th scope="row"><code>user</code></th><td>not known</td><td>Your own id for the visitor. <code>null</code> means signed out.</td></tr>
+<tr><th scope="row"><code>ask</code></th><td><code>true</code></td><td>Asks the visitor what happened when something breaks.</td></tr>
+<tr><th scope="row"><code>record</code></th><td><code>'all'</code></td><td>Records all of a visit, or <a href="#record-only-the-moments">only the moments</a>.</td></tr>
+<tr><th scope="row"><code>enabled</code></th><td><code>true</code></td><td>React only. False stops recording.</td></tr>
+</tbody>
+</table>
+<p><code>user</code> comes from the browser, so it is no proof of who someone was.</p>
+<h3 id="record-only-the-moments">Record only the moments</h3>
+<p>A visit is recorded from start to end. If you only want what led to a problem, record the moments:</p>
+<figure class="code"><figcaption>With React</figcaption><pre tabindex="0"><code>&lt;BloodtrailRecorder record="moments" /&gt;</code></pre></figure>
+<figure class="code"><figcaption>Without React</figcaption><pre tabindex="0"><code>start({ record: 'moments' });</code></pre></figure>
+<p>You get the 30 seconds before a moment and the 10 after it. To change that, give the seconds instead: <code>{ before: 60, after: 15 }</code>.</p>
+<p>These are moments:</p>
+<ul>
+<li><strong>An error</strong>, or a request that <a href="#what-it-writes-down">counts as a problem</a>. The same one again and again is at most three moments on a page.</li>
+<li><strong>A rage click</strong>.</li>
+<li><strong>A message</strong> from the visitor, with what led to it before they began to write.</li>
+<li><strong>Your own</strong>, for what only your app knows:</li>
+</ul>
+<figure class="code"><pre tabindex="0"><code>import { moment } from 'bloodtrail';
+
+moment('Payment declined');</code></pre></figure>
+<p>Until there is a moment, the page and what happens on it stay in the visitor’s browser, and what is too old is thrown away. Only the <a href="#what-it-writes-down">steps</a> are sent, so the dashboard still counts every visit. One without a moment has its steps and no replay.</p>
+<p>What led to a moment is there from the page before too. If that page is very large, over about 1 MB, it begins on the new one.</p>
+<p>Pages can differ. To record all of the checkout and only the moments elsewhere, with React:</p>
+<figure class="code"><pre tabindex="0"><code>&lt;BloodtrailRecorder record={pathname === '/checkout' ? 'all' : 'moments'} /&gt;</code></pre></figure>
+<h3 id="functions">Functions</h3>
+<table>
+<thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>start(options)</code></th><td>Starts recording, or carries on with this tab’s visit.</td></tr>
+<tr><th scope="row"><code>stop()</code></th><td>Stops and forgets the visit in this tab. What was sent stays on your server.</td></tr>
+<tr><th scope="row"><code>identify(user)</code></th><td>Sets the user. <code>null</code> when they sign out.</td></tr>
+<tr><th scope="row"><code>moment(name)</code></th><td>Names something that happened. It is a step, and a <a href="#record-only-the-moments">moment</a> to record.</td></tr>
+<tr><th scope="row"><code>report()</code></th><td>Opens <a href="#the-question">the question</a>. False if nothing is being recorded.</td></tr>
+<tr><th scope="row"><code>currentVisit()</code></th><td>The id of the visit.</td></tr>
+</tbody>
+</table>
+<h3 id="wait-for-consent">Wait for consent</h3>
+<figure class="code"><pre tabindex="0"><code>&lt;BloodtrailRecorder enabled={hasConsent} /&gt;</code></pre></figure>
+<p>Without React, call <code>start()</code> when they agree and <code>stop()</code> if they take it back.</p>
+<h3 id="what-a-visit-is">What a visit is</h3>
+<p>One browser tab, across pages. A new visit starts after 30 minutes without activity, when the user signs out, or when someone else signs in.</p>
+<h3 id="how-it-records">How it records</h3>
+<p>It does not film the screen. It saves the page’s elements, text and styles, and the player rebuilds the page.</p>
+<ul>
+<li><strong>The page is read once</strong>, on load. What is private is masked or left out right then.</li>
+<li><strong>After that, only changes</strong> are sent.</li>
+<li><strong>The pointer, clicks, scrolling and typing</strong> are saved as they happen. Typing is only a number of characters.</li>
+<li><strong>It is sent every 4 seconds</strong>, compressed, and at once when something breaks. With <a href="#record-only-the-moments">only the moments</a>, the page is sent when there is one.</li>
+</ul>
+<p><a href="https://github.com/rrweb-io/rrweb" target="_blank" rel="noopener">rrweb</a> draws the replays. Your visitors never download it.</p>
+<h3 id="what-it-writes-down">What it writes down</h3>
+<table>
+<thead><tr><th scope="col">Step</th><th scope="col">When</th></tr></thead>
+<tbody>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#page"/></svg>Page</th><td>A page opens, or your router changes the address.</td></tr>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#click"/></svg>Click</th><td>With the name of what was clicked.</td></tr>
+<tr><th scope="row"><svg class="ic amber" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#rage"/></svg>Rage click</th><td>Three clicks on the same thing within a second, outside text fields.</td></tr>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#fill"/></svg>Filled in</th><td>A field was changed. Its name, never what is in it.</td></tr>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#send"/></svg>Sent</th><td>A form was submitted.</td></tr>
+<tr><th scope="row"><svg class="ic red" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#error"/></svg>Error</th><td>An uncaught error or rejected promise, with the calls that led to it.</td></tr>
+<tr><th scope="row"><svg class="ic red" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#error"/></svg>Failed request</th><td>Answered with 400 or more, or not at all. Not if it was called off.</td></tr>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#report"/></svg>Message</th><td>What the visitor wrote.</td></tr>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#moment"/></svg>Moment</th><td>Your app called <code>moment()</code>.</td></tr>
+</tbody>
+</table>
+<p>A failed request is a problem if the status is 500 or more, or your own site did not answer. Others, such as a 404 or a blocked tracker, are shown but do not mark the visit.</p>
+<p>Only the method, the address without its query, the status and the time are kept. For this the recorder wraps <code>fetch</code> and <code>XMLHttpRequest</code>, without changing your requests.</p>
+<p>Images are loaded from their own address. Not recorded: <code>&lt;canvas&gt;</code>, frames from other sites, video playback and selected text.</p>
+<h3 id="the-question">The question</h3>
+<p>When something the visitor did breaks, or after a rage click, a small form asks “Did something go wrong?”, at most once a visit. The answer is shown next to the replay.</p>
+<p>To use your own button instead:</p>
+<figure class="code"><pre tabindex="0"><code>import { report, start } from 'bloodtrail';
+
+start({ ask: false });
+helpButton.addEventListener('click', () =&gt; report());</code></pre></figure>
+<h3 id="link-a-visit-to-a-ticket">Link a visit to a ticket</h3>
+<p>Send the visit’s id with the ticket, and <a href="#one-visit">play it there</a>.</p>
+<figure class="code"><pre tabindex="0"><code>import { currentVisit } from 'bloodtrail';
+
+await fetch('/api/tickets', {
+  method: 'POST',
+  body: JSON.stringify({ message, visitId: currentVisit() }),
+});</code></pre></figure>
+</section>
+<section aria-labelledby="player">
+<h2 id="player">Player and dashboard</h2>
+<p class="intro">The dashboard lists every visit and what went wrong. The player plays one visit, on any page. Use either or both.</p>
+<h3 id="dashboard">The dashboard</h3>
+<figure class="code"><figcaption>With React</figcaption><pre tabindex="0"><code>import { ReplayDashboard } from 'bloodtrail/react';
+
+&lt;ReplayDashboard style={{ height: '100dvh' }} /&gt;</code></pre></figure>
+<figure class="code"><figcaption>Without React</figcaption><pre tabindex="0"><code>import { mountDashboard } from 'bloodtrail/player';
+
+const dashboard = mountDashboard(document.querySelector('#visits'));</code></pre></figure>
+<p>It fills its height, at least 480px. Its pages:</p>
+<ul>
+<li><strong>Overview</strong>: the problems of the last 14 days, or fewer if <a href="#options"><code>keepDays</code> or <code>maxVisits</code></a> leaves less. Click a day or a problem to see its visits.</li>
+<li><strong>Replays</strong>: every visit, with search. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
+<li><strong>Settings</strong>: light or dark, the blood and the shortcuts, for each viewer.</li>
+</ul>
+<h4 id="the-trash">The trash</h4>
+<p>Press the bin on a visit, or <code>delete</code> for the open one. In the trash you can watch, restore or delete it for good. It still counts for <code>keepDays</code> and <code>maxVisits</code>.</p>
+<table>
+<thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>visit</code></th><td>none</td><td>The visit to open first, instead of the overview.</td></tr>
+<tr><th scope="row"><code>onVisitChange(id)</code></th><td>none</td><td>Called when another visit opens, or with <code>null</code> when it closes.</td></tr>
+<tr><th scope="row"><code>endpoint</code></th><td><code>/api/bloodtrail</code></td><td>Where the server handler is mounted, on the same site as the dashboard.</td></tr>
+<tr><th scope="row"><code>theme</code></th><td><code>auto</code></td><td><code>light</code>, <code>dark</code> or <code>auto</code>.</td></tr>
+</tbody>
+</table>
+<h4 id="keep-the-open-visit-in-the-address">Keep the open visit in the address</h4>
+<p>So a visit can be shared as a link.</p>
+<figure class="code"><pre tabindex="0"><code>mountDashboard(document.querySelector('#visits'), {
+  visit: location.hash.slice(1),
+  onVisitChange: id =&gt; history.replaceState(null, '', id ? '#' + id : location.pathname),
+});</code></pre></figure>
+<h3 id="one-visit">One visit</h3>
+<p>For example on a support ticket, with the id from <a href="#link-a-visit-to-a-ticket"><code>currentVisit()</code></a>.</p>
+<figure class="code"><figcaption>With React</figcaption><pre tabindex="0"><code>import { ReplayPlayer } from 'bloodtrail/react';
+
+&lt;ReplayPlayer visit={ticket.visitId} style={{ height: 600 }} /&gt;</code></pre></figure>
+<figure class="code"><figcaption>Without React</figcaption><pre tabindex="0"><code>import { mountPlayer } from 'bloodtrail/player';
+
+const player = mountPlayer(document.querySelector('#replay'), { visit: ticket.visitId });</code></pre></figure>
+<p>It takes <code>visit</code> or a <code>recording</code>, <code>endpoint</code> and <code>theme</code>.</p>
+<h4 id="why-it-broke">Why it broke</h4>
+<p>Click a stop that broke to see the failed request, the error and the calls that led to it. With <a href="#source-maps">source maps</a> they point to your own code.</p>
+<p><strong>Copy for your agent</strong> copies the problem as text for a coding agent: what broke, what the visitor did and wrote in the question, and their browser. Never what they typed in fields, or your id for them.</p>
+<p>Anyone can send a recording, so it could be written to fool an agent. The text warns the agent, but treat it like a bug report from a stranger.</p>
+<h3 id="in-your-own-dashboard">In your own dashboard</h3>
+<p>List the visits on your own page and put the player where you want it. It brings its controls, the steps and <a href="#why-it-broke">why it broke</a>.</p>
+<p><code>trail.visits()</code> gives you the list. Export <code>trail</code> from a file of its own to use it anywhere. In Next.js:</p>
+<figure class="code"><figcaption>app/admin/customers/[id]/page.tsx</figcaption><pre tabindex="0"><code>import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ReplayPlayer } from 'bloodtrail/react';
+import { trail } from '@/lib/bloodtrail';
+import { getSession } from '@/lib/session'; <i>// yours</i>
+
+export default async function Customer({ params, searchParams }) {
+  if ((await getSession())?.role !== 'admin') notFound();
+  const { id } = await params, { visit } = await searchParams;
+  const visits = (await trail.visits({ user: id })).filter(v =&gt; !v.trashed);
+
+  return (
+    &lt;&gt;
+      {visits.map(v =&gt; (
+        &lt;Link key={v.id} href={`?visit=${v.id}`}&gt;
+          {new Date(v.first).toLocaleString()} {v.errors &gt; 0 &amp;&amp; 'Something broke'}
+        &lt;/Link&gt;
+      ))}
+      {visit &amp;&amp; &lt;ReplayPlayer visit={visit} style={{ height: 600 }} /&gt;}
+    &lt;/&gt;
+  );
+}</code></pre></figure>
+<p>On another server, send the list from your own route:</p>
+<figure class="code"><figcaption>server.js, with Express</figcaption><pre tabindex="0"><code>app.get('/api/customers/:id/visits', async (req, res) =&gt; {
+  if (!isAdmin(req.headers.cookie)) return res.sendStatus(403); <i>// yours</i>
+  const visits = await trail.visits({ user: req.params.id });
+  res.json(visits.filter(v =&gt; !v.trashed));
+});</code></pre></figure>
+<figure class="code"><figcaption>On your admin page, without React</figcaption><pre tabindex="0"><code>import { mountPlayer } from 'bloodtrail/player';
+
+const player = mountPlayer(document.querySelector('#replay'));
+const visits = await (await fetch(`/api/customers/${customerId}/visits`)).json();
+
+for (const visit of visits) {
+  const button = document.createElement('button');
+  button.textContent = new Date(visit.first).toLocaleString() + (visit.errors ? ' Something broke' : '');
+  button.addEventListener('click', () =&gt; player.show(visit.id));
+  document.querySelector('#visits').append(button);
+}</code></pre></figure>
+<p><code>trail.visits</code> does not call <code>authorize</code>, so check who is asking first. The player still needs the server route, which does.</p>
+<p>The main parts of a visit. The <code>Visit</code> type in <code>bloodtrail/server</code> has them all.</p>
+<table>
+<thead><tr><th scope="col">Part</th><th scope="col">What it is</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>id</code></th><td>What you give the player.</td></tr>
+<tr><th scope="row"><code>user</code></th><td>The id you gave the recorder, or empty.</td></tr>
+<tr><th scope="row"><code>first</code> <code>last</code></th><td>Start and end, in milliseconds.</td></tr>
+<tr><th scope="row"><code>entry</code> <code>browser</code></th><td>The first page, and the visitor’s browser.</td></tr>
+<tr><th scope="row"><code>pages</code> <code>clicks</code></th><td>How many.</td></tr>
+<tr><th scope="row"><code>errors</code> <code>error</code></th><td>How many, and the first one.</td></tr>
+<tr><th scope="row"><code>rages</code> <code>rage</code></th><td>How many rage clicks, and what was clicked first.</td></tr>
+<tr><th scope="row"><code>report</code></th><td>What the visitor last wrote.</td></tr>
+<tr><th scope="row"><code>replay</code></th><td><code>'moments'</code> or <code>'none'</code>, if <a href="#record-only-the-moments">only moments</a> are recorded. Not there if all of it is.</td></tr>
+<tr><th scope="row"><code>trashed</code></th><td>Only there if it is in the trash.</td></tr>
+</tbody>
+</table>
+<p>Much of this comes from the visitor’s browser, so show it as text, never as HTML. See also how to <a href="#use-recordings-in-your-own-code">delete a visit</a> and <a href="#look">match your look</a>.</p>
+<h3 id="shortcuts">Shortcuts</h3>
+<table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>space</code></th><td>Play or pause.</td></tr>
+<tr><th scope="row"><code>←</code> <code>→</code></th><td>5 seconds back or ahead.</td></tr>
+<tr><th scope="row"><code>shift</code> <code>←</code> <code>→</code></th><td>Previous or next step.</td></tr>
+<tr><th scope="row"><code>,</code> <code>.</code></th><td>A tenth of a second back or ahead.</td></tr>
+<tr><th scope="row"><code>home</code> <code>end</code></th><td>The start or the end.</td></tr>
+<tr><th scope="row"><code>m</code></th><td>Show the moment it went wrong.</td></tr>
+<tr><th scope="row"><code>s</code></th><td>Change the speed.</td></tr>
+<tr><th scope="row"><code>esc</code></th><td>Close the card on a stop. In the dashboard also leaves the search, or goes back.</td></tr>
+</tbody>
+</table>
+<p>Only in the dashboard:</p>
+<table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>↑</code> <code>↓</code></th><td>Previous or next visit. On pages without a replay they scroll.</td></tr>
+<tr><th scope="row"><code>1</code> – <code>3</code></th><td>Go to a page.</td></tr>
+<tr><th scope="row"><code>/</code></th><td>Search visits. Enter opens the first one found.</td></tr>
+<tr><th scope="row"><code>p</code></th><td>Hide or show the list of visits.</td></tr>
+<tr><th scope="row"><code>delete</code></th><td>Move the visit to the trash.</td></tr>
+<tr><th scope="row"><code>z</code></th><td>Undo that, while the notice shows.</td></tr>
+<tr><th scope="row"><code>?</code></th><td>Show the shortcuts.</td></tr>
+</tbody>
+</table>
+<p>The player listens after a click on it or while it has the focus, the dashboard also when nothing else has it. Neither listens while someone types in a field.</p>
+<h3 id="change-it-later">Change it later</h3>
+<p>In React, change the props. Otherwise use what the mount function returns.</p>
+<table>
+<thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>player.show(visit)</code></th><td>Plays another visit or recording. <code>null</code> empties the player.</td></tr>
+<tr><th scope="row"><code>dashboard.open(id)</code></th><td>Opens a visit. <code>null</code> goes to the overview.</td></tr>
+<tr><th scope="row"><code>setTheme(theme)</code></th><td>Changes the theme, on both.</td></tr>
+<tr><th scope="row"><code>destroy()</code></th><td>Takes it off the page, on both.</td></tr>
+</tbody>
+</table>
+<h3 id="look">Look</h3>
+<p>Set the accent colour and the font. The font needs a name: <code>inherit</code> does not work.</p>
+<figure class="code"><pre tabindex="0"><code>.replay {
+  --bloodtrail-accent: #0a5;
+  --bloodtrail-font: Inter, sans-serif;
+}</code></pre></figure>
+<p>Your other styles do not reach the player, and scripts in recorded pages cannot run.</p>
+</section>
+<section aria-labelledby="server">
+<h2 id="server">Server and storage</h2>
+<p class="intro">One route takes in recordings and shows them to the people you allow.</p>
+<figure class="code"><pre tabindex="0"><code>import { createBloodtrail, fileStorage } from 'bloodtrail/server';
+
+export const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: async request =&gt; (await getSession(request))?.role === 'admin',
+});</code></pre></figure>
+<h3 id="options">Options</h3>
+<table>
+<thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>storage</code></th><td>required</td><td>Where recordings are kept.</td></tr>
+<tr><th scope="row"><code>authorize(request)</code></th><td>required</td><td>Who may watch and delete. Return true or false.</td></tr>
+<tr><th scope="row"><code>path</code></th><td><code>/api/bloodtrail</code></td><td>Where the handler is mounted. Set the same <code>endpoint</code> in the browser.</td></tr>
+<tr><th scope="row"><code>origins</code></th><td>none</td><td>Other sites that may send recordings, such as <code>https://www.example.com</code>.</td></tr>
+<tr><th scope="row"><code>keepDays</code></th><td>14</td><td>Older visits are deleted, also from the trash.</td></tr>
+<tr><th scope="row"><code>maxVisits</code></th><td>500</td><td>The most that are kept. The latest half always stays; of the older ones, those without a problem or a moment of your own go first.</td></tr>
+<tr><th scope="row"><code>maxVisitBytes</code></th><td>20 MB</td><td>A longer visit stops being recorded.</td></tr>
+<tr><th scope="row"><code>sourceMap(script)</code></th><td>none</td><td>Finds the <a href="#source-maps">source map</a> of a script.</td></tr>
+</tbody>
+</table>
+<h3 id="source-maps">Source maps</h3>
+<p>With source maps, an error shows your own file and line instead of the built one.</p>
+<p>Turn them on in your build, and say where the scripts are:</p>
+<figure class="code"><figcaption>Vite</figcaption><pre tabindex="0"><code><i>// vite.config.js</i>
+export default { build: { sourcemap: 'hidden' } };
+
+<i>// Where you call createBloodtrail</i>
+import { createBloodtrail, fileSourceMaps } from 'bloodtrail/server';
+
+createBloodtrail({
+  <i>// …</i>
+  sourceMap: fileSourceMaps('dist'),
+});</code></pre></figure>
+<figure class="code"><figcaption>Next.js</figcaption><pre tabindex="0"><code><i>// next.config.js</i>
+export default { productionBrowserSourceMaps: true };
+
+<i>// Where you call createBloodtrail</i>
+sourceMap: fileSourceMaps('.next/static', '/_next/static'),</code></pre></figure>
+<p>The folder has to be on the server that runs the handler. Errors from an older build show the built file.</p>
+<p>A map has your code in it, and these are public, next to your scripts. To keep them private, block files ending in <code>.map</code> on your web server, or keep them elsewhere and write your own function:</p>
+<figure class="code"><pre tabindex="0"><code>createBloodtrail({
+  <i>// …</i>
+  sourceMap: async script =&gt; {
+    <i>// script is https://example.com/assets/pay-9f1c.js. It comes from a browser, so do not trust it.</i>
+    const name = new URL(script).pathname.split('/').pop();
+    return maps.get(name + '.map'); <i>// yours: the text of the map, or null</i>
+  },
+});</code></pre></figure>
+<p>Maps are only read when you open a visit. It opens without them too.</p>
+<h3 id="files">Files</h3>
+<p>For one server process with a disk that stays.</p>
+<figure class="code"><pre tabindex="0"><code>fileStorage('data')</code></pre></figure>
+<p>Keep the folder out of git and out of what your web server serves.</p>
+<h3 id="postgres">Postgres</h3>
+<p>For serverless hosting, or more than one server. Create the tables once:</p>
+<figure class="code"><pre tabindex="0"><code>import { postgresSchema } from 'bloodtrail/server';
+
+await pool.query(postgresSchema);</code></pre></figure>
+<p>Then pass a function that runs a query:</p>
+<figure class="code"><pre tabindex="0"><code>import { postgresStorage } from 'bloodtrail/server';
+
+const storage = postgresStorage((text, params) =&gt; pool.query(text, params));</code></pre></figure>
+<h3 id="buckets">DigitalOcean Spaces, Wasabi and S3</h3>
+<p>For one server process without a disk that stays. With more servers or serverless hosting, use <a href="#postgres">Postgres</a>: two servers saving the same visit at once can lose a part of it.</p>
+<p>Make a private bucket and a key that can read, write, list and delete in it. Install the S3 client:</p>
+<div class="tabs with" role="group" aria-label="Package manager"><button data-with="npm" aria-pressed="true">npm</button><button data-with="pnpm" aria-pressed="false">pnpm</button><button data-with="yarn" aria-pressed="false">yarn</button><button data-with="bun" aria-pressed="false">bun</button></div>
+<figure class="code"><pre tabindex="0"><code data-install="@aws-sdk/client-s3">npm install @aws-sdk/client-s3</code></pre></figure>
+<p>Copy this storage into your app. It is not in the package.</p>
+<figure class="code"><figcaption>bucket-storage.js</figcaption><pre tabindex="0"><code>import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
+
+<i>// Work on the same visit waits for its turn. Shared, since frameworks can load this file more than once.</i>
+const turns = (globalThis.bloodtrailTurns ??= new Map());
+function inTurn(id, work) {
+  const turn = (turns.get(id) ?? Promise.resolve()).then(work, work);
+  const settled = turn.catch(() =&gt; {}).then(() =&gt; { if (turns.get(id) === settled) turns.delete(id); });
+  turns.set(id, settled);
+  return turn;
+}
+
+<i>// A few at a time, so a long list does not open hundreds of connections.</i>
+async function each(items, work) {
+  const out = [];
+  for (let i = 0; i &lt; items.length; i += 25) out.push(...await Promise.all(items.slice(i, i + 25).map(work)));
+  return out;
+}
+
+<i>/** @returns {import('bloodtrail/server').Storage} */</i>
+export function bucketStorage(client, Bucket, folder = 'bloodtrail') {
+  const visitKey = id =&gt; `${folder}/visits/${id}.json`, batchFolder = id =&gt; `${folder}/batches/${id}/`;
+  <i>// The visits as last read, so listing them only fetches what has changed.</i>
+  let known = new Map();
+
+  async function get(Key) {
+    try {
+      const { Body } = await client.send(new GetObjectCommand({ Bucket, Key }));
+      return JSON.parse(await Body.transformToString());
+    } catch (error) {
+      if (error.name === 'NoSuchKey') return null;
+      throw error;
+    }
+  }
+  const put = (Key, value) =&gt; client.send(new PutObjectCommand({ Bucket, Key, Body: JSON.stringify(value), ContentType: 'application/json' }));
+  async function files(Prefix) {
+    const found = [];
+    let ContinuationToken;
+    do {
+      const page = await client.send(new ListObjectsV2Command({ Bucket, Prefix, ContinuationToken }));
+      found.push(...page.Contents ?? []);
+      ContinuationToken = page.NextContinuationToken;
+    } while (ContinuationToken);
+    return found;
+  }
+
+  async function list() {
+    const now = new Map();
+    await each(await files(`${folder}/visits/`), async ({ Key, ETag }) =&gt; {
+      const before = known.get(Key);
+      const visit = before?.ETag === ETag ? before.visit : (await get(Key))?.visit;
+      if (visit) now.set(Key, { ETag, visit });
+    });
+    known = now;
+    return [...now.values()].map(({ visit }) =&gt; visit).sort((a, b) =&gt; b.last - a.last);
+  }
+  const remove = id =&gt; inTurn(id, async () =&gt; {
+    const found = await get(visitKey(id));
+    <i>// The visit goes last: if this stops halfway, it is still listed and can be deleted again.</i>
+    const keys = (await files(batchFolder(id))).map(({ Key }) =&gt; Key);
+    await each(keys, Key =&gt; client.send(new DeleteObjectCommand({ Bucket, Key })));
+    await client.send(new DeleteObjectCommand({ Bucket, Key: visitKey(id) }));
+    return found !== null;
+  });
+
+  return {
+    list,
+    remove,
+    update: (id, change) =&gt; inTurn(id, async () =&gt; {
+      const next = change(await get(visitKey(id)));
+      if (!next) return;
+      if (next.batch) await put(`${batchFolder(id)}${next.batch.key}.json`, next.batch);
+      await put(visitKey(id), next.visit);
+    }),
+    read: id =&gt; inTurn(id, async () =&gt; {
+      const found = await get(visitKey(id));
+      if (!found) return null;
+      const batches = await each(await files(batchFolder(id)), ({ Key }) =&gt; get(Key));
+      return { visit: found.visit, batches: batches.filter(Boolean) };
+    }),
+    async expire(before) {
+      for (const visit of await list()) if (visit.last &lt; before) await remove(visit.id);
+    },
+  };
+}</code></pre></figure>
+<p>Use it, here with DigitalOcean Spaces in Frankfurt:</p>
+<figure class="code"><pre tabindex="0"><code>import { S3Client } from '@aws-sdk/client-s3';
+import { createBloodtrail } from 'bloodtrail/server';
+import { bucketStorage } from './bucket-storage.js';
+
+const client = new S3Client({
+  endpoint: 'https://fra1.digitaloceanspaces.com',
+  region: 'us-east-1',
+  credentials: { accessKeyId: process.env.BUCKET_KEY, secretAccessKey: process.env.BUCKET_SECRET },
+  <i>// Not every provider knows the checksums the client adds by itself.</i>
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+  responseChecksumValidation: 'WHEN_REQUIRED',
+});
+
+export const trail = createBloodtrail({
+  storage: bucketStorage(client, 'my-recordings'),
+  authorize: async request =&gt; (await getSession(request))?.role === 'admin',
+});</code></pre></figure>
+<p>For another provider or place, change <code>endpoint</code> and <code>region</code>:</p>
+<table>
+<thead><tr><th scope="col">Provider</th><th scope="col">What to set</th></tr></thead>
+<tbody>
+<tr><th scope="row">DigitalOcean Spaces</th><td><code>endpoint: 'https://fra1.digitaloceanspaces.com'</code> with your region, without the bucket’s name. Always <code>region: 'us-east-1'</code>.</td></tr>
+<tr><th scope="row">Wasabi</th><td><code>endpoint: 'https://s3.eu-central-1.wasabisys.com'</code> and <code>region: 'eu-central-1'</code>, both with your region.</td></tr>
+<tr><th scope="row">Amazon S3</th><td>No <code>endpoint</code>. Set <code>region</code> to yours.</td></tr>
+</tbody>
+</table>
+<p>Never make the bucket public. Wasabi has a <a href="https://docs.wasabi.com/docs/if-i-delete-a-file-within-90-days-after-storing-it-how-is-that-handled-from-a-billing-and-file-recovery-perspective">minimum charge of 90 days</a> for each file.</p>
+<h3 id="your-own-storage">Your own storage</h3>
+<p>Write an object with these five functions, typed as <code>Storage</code> in <code>bloodtrail/server</code>.</p>
+<table>
+<thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>update(id, change)</code></th><td>Passes the visit to <code>change</code>, and saves the visit and batch that come back. Two updates of one visit must not overwrite each other.</td></tr>
+<tr><th scope="row"><code>list()</code></th><td>Every visit, latest first.</td></tr>
+<tr><th scope="row"><code>read(id)</code></th><td>A visit and its batches, or <code>null</code>.</td></tr>
+<tr><th scope="row"><code>remove(id)</code></th><td>Deletes a visit. False if there was none.</td></tr>
+<tr><th scope="row"><code>expire(before)</code></th><td>Deletes visits older than <code>before</code>.</td></tr>
+</tbody>
+</table>
+<h3 id="use-recordings-in-your-own-code">Use recordings in your own code</h3>
+<p>For <a href="#in-your-own-dashboard">your own dashboard</a>, for example. These do not call <code>authorize</code>, so check who is asking first.</p>
+<table>
+<thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>trail.visits({ user })</code></th><td>Visits, latest first, also those in the trash, which have <code>trashed</code>. Leave <code>user</code> out for everyone.</td></tr>
+<tr><th scope="row"><code>trail.read(id)</code></th><td>One recording, or <code>null</code>.</td></tr>
+<tr><th scope="row"><code>trail.remove(id)</code></th><td>Deletes a visit for good.</td></tr>
+<tr><th scope="row"><code>trail.sweep()</code></th><td>Deletes what is too old or too many.</td></tr>
+</tbody>
+</table>
+<p>Old visits are deleted while there is traffic. If there might be none, call <code>sweep()</code> daily.</p>
+<h3 id="who-can-send-recordings">Who can send recordings</h3>
+<p>Browsers can only send from your own site or one in <code>origins</code>, but a script can claim to be any site. If you need a rate limit, add it to <code>POST /api/bloodtrail/trail</code>.</p>
+</section>
+<p class="next"><a href="../privacy/"><svg class="ic drips" viewBox="0 0 24 26" aria-hidden="true"><use href="../icons.svg#privacy"/><use class="run" href="../icons.svg#privacy-run"/></svg><span>Also read: <b>Privacy</b></span></a></p>
+  </main>
+</div>
+
+<footer>
+  <div class="ways">
+    <nav aria-label="More pages"><a href="../docs/">docs</a><a href="../privacy/">privacy</a><a href="../about/">about</a><a href="https://github.com/huh-dev/bloodtrail.dev" target="_blank" rel="noopener">github</a></nav>
+    <p>open source under MIT. we wrote the recorder, and <a href="https://github.com/rrweb-io/rrweb" target="_blank" rel="noopener">rrweb</a> draws the replays.</p>
+  </div>
+  <!-- Drawn by bleed.js. -->
+  <div class="bleed" id="bleed" aria-hidden="true"><div class="pic"><canvas></canvas></div></div>
+</footer>
+<p class="said" id="said" role="status"></p>
+</body>
+</html>
