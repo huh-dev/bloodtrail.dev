@@ -2,7 +2,7 @@
 
 <img src=".github/banner.png" alt="bloodtrail: session replay for your own app. When something breaks, watch the clicks that led to it." width="100%">
 
-[Website](https://bloodtrail.dev) · [Docs](https://bloodtrail.dev/docs/) · [Privacy](https://bloodtrail.dev/docs/privacy/) · [Report a bug](https://github.com/huh-dev/bloodtrail.dev/issues)
+[Website](https://bloodtrail.dev) · [Docs](https://bloodtrail.dev/docs/) · [Privacy](https://bloodtrail.dev/privacy/) · [Report a bug](https://github.com/huh-dev/bloodtrail.dev/issues)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-DC1F3A)](LICENSE)
 ![Recorder: 13 kB gzipped](https://img.shields.io/badge/recorder-13_kB_gzipped-DC1F3A)
