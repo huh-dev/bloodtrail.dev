@@ -50,9 +50,9 @@ export function ReplayPlayer({ visit = null, recording = null, endpoint, theme =
 }
 
 export interface ReplayDashboardProps extends Placed {
-  /** The visit to open. Default the latest one. */
+  /** The visit to open. Without one it starts at the overview. */
   visit?: string | null;
-  /** Called when another visit opens, for example to keep it in the address. */
+  /** Called when another visit opens, or none is open any more, for example to keep it in the address. */
   onVisitChange?: (id: string | null) => void;
 }
 

@@ -186,48 +186,240 @@ export const PLAYER = `.app { padding: var(--inset, 16px); }
   .knob::before { transition: none; }
 }`;
 
-export const DASHBOARD = `.top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
-.down { flex: none; padding: 9px 20px; border-bottom: 1px solid var(--line); background: var(--deep); }
-.pick { position: relative; flex: 0 1 620px; min-width: 0; display: flex; align-items: center; gap: 8px; }
-.btn.chosen { flex: 1; min-width: 0; justify-content: space-between; gap: 12px; padding: 4px 12px; text-align: left; }
-#picked { flex: 1; min-width: 0; display: flex; gap: 12px; }
-#picked span { white-space: nowrap; }
-#picked .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
-.menu { position: absolute; z-index: 5; top: calc(100% + 6px); left: 44px; right: 44px; max-height: min(520px, 70dvh); overflow-y: auto; border: 1px solid var(--line-lit); border-radius: 4px; background: var(--box); box-shadow: 0 18px 40px var(--shade); animation: open .16s var(--ease); }
-@keyframes open { from { opacity: 0; transform: translateY(-6px); } }
-.menu .hint { padding: 16px; }
-.check { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--ink-2); cursor: pointer; }
-.check:hover { color: var(--ink); }
-.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--red); }
-.item { width: 100%; margin: 0; border: 0; background: none; text-align: start; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 4px 16px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line); transition: background .15s; }
-li:last-child .item { border-bottom: 0; }
-.item:hover { background: var(--lift); }
-.item[aria-current] { background: var(--lift); }
-.item:focus-visible { outline-offset: -2px; }
-.item > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item .who { color: var(--ink-2); }
-.item .why { grid-column: 1 / -1; }
-.strip { position: relative; height: 12px; background: var(--page); }
-.strip i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
-.strip .page { border-left: 2px solid var(--box); background: var(--page); }
-.strip .page:nth-of-type(even) { background: var(--page-lit); }
-.strip .error, .strip .rage, .strip .report { width: 4px; margin-left: -2px; }
-.strip .error { background: var(--red); }
-.strip .rage { background: var(--amber); }
-.strip .report { background: var(--ink); }
+export const DASHBOARD = `/* The rail is on the ground. The panel and the page are two sheets that lie on it, and the player takes over their colours. */
+:host { --sheet: #181615; --box: #1d1b1a; --lift: #262321; --bar: #322f2c; --hair: #2b2826; --round: 8px; }
+:host([data-theme=light]) { --ground: #f3f0ec; --sheet: #fff; --box: #f6f4f1; --lift: #ece8e3; --bar: #e0dbd4; --hair: #e4dfd8; }
+.panel, .main { --ground: var(--sheet); margin: 8px 8px 8px 0; border-radius: 12px; background: var(--ground); overflow: hidden; }
+.view > * { --ground: inherit; --box: inherit; --lift: inherit; --bar: inherit; }
+.app { flex-direction: row; }
+/* The tooth of the paper, as on the site. */
+.app::after { content: ""; position: absolute; z-index: 20; inset: 0; opacity: .05; pointer-events: none; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='11' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"); }
+.main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.main > section { flex: 1; min-height: 0; overflow: auto; }
+.main > section:focus { outline: none; }
+.cap { font: 500 19px/1.3 var(--head); letter-spacing: .04em; text-transform: uppercase; text-wrap: balance; }
+.down { flex: none; padding: 10px 28px; background: var(--box); }
+.down .stamp { margin-right: 1ch; }
+.sk { background: var(--lift); animation: wait 1.2s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: .4; } }
 
-.view { --least: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.empty { margin: auto; display: grid; gap: 12px; padding: 40px 20px; }
-.empty h2 { font-size: 22px; font-weight: 600; line-height: 1.3; }
-.empty p { max-width: 58ch; color: var(--ink-2); }
-@container (max-width: 760px) {
-  .top { flex-wrap: wrap; padding: 10px 16px; }
-  .pick { flex: 1 0 100%; gap: 4px; }
-  .item { grid-template-columns: minmax(0, 1fr) 96px; }
-  .menu { left: 0; right: 0; }
-  #remove { margin-left: auto; }
+/* The rail of pages. */
+.side { flex: none; width: 92px; display: flex; flex-direction: column; padding: 0 8px; }
+.logo { display: flex; justify-content: center; height: 38px; margin: 22px 0 18px; fill: var(--red); filter: url(#plate); }
+.logo .mark { width: 26px; height: 38px; }
+.logo .word { display: none; }
+.nav { position: relative; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.nav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 64px; padding: 0; border: 0; border-radius: var(--round); background: none; color: var(--ink-2); font: 500 14px/1.3 var(--head); cursor: pointer; transition: color .15s; }
+.nav [data-page=settings] { margin: auto 0 12px; }
+.nav button:hover, .nav button[aria-current] { color: var(--ink); }
+.nav button:focus-visible { outline-offset: -2px; }
+.nav b { font-weight: inherit; }
+.nav .ic { width: 24px; height: 26px; transition: color .15s; }
+.nav [aria-current] .ic { color: var(--red); }
+/* Lies under the page you are on. */
+.here { position: absolute; top: 0; left: 0; border-radius: var(--round); background: var(--lift); transition: transform .28s var(--ease), width .28s var(--ease), height .28s var(--ease); }
+:host([data-theme=light]) .here { background: var(--sheet); }
+/* The drips run a little further from the page you are on, or point at. */
+.run { transform: scaleY(.72); transform-origin: 0 15px; transition: transform .35s var(--ease); }
+.nav button:hover .run, .nav [aria-current] .run { transform: none; }
+.count { position: absolute; top: 4px; left: calc(50% + 9px); min-width: 18px; padding: 0 5px; border-radius: 4px; background: var(--stamp); color: var(--on); font: 700 13px/18px var(--text); }
+
+/* The panel: the visits, beside the replay. The other pages have the whole sheet. */
+.panel { flex: none; width: 304px; display: flex; flex-direction: column; }
+.alone .panel { display: none; }
+.panel > .cap { flex: none; padding: 0 20px; line-height: 64px; }
+.wait { padding: 8px 20px; }
+.wait .sk { height: 24px; margin-bottom: 16px; }
+/* The trash, at the bottom of the list. In the trash it is the way back. */
+.folder { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; margin: auto 8px 8px; padding: 0 12px; border: 0; border-radius: var(--round); background: none; color: var(--ink-2); text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.folder:hover { background: var(--lift); color: var(--ink); }
+.folder:focus-visible { outline-offset: -2px; }
+.folder .n { margin-left: auto; color: var(--ink-3); }
+/* What just happened, in the corner where nothing else is. */
+.toast { position: absolute; z-index: 10; top: 18px; right: 20px; display: flex; align-items: center; gap: 2.5ch; max-width: calc(100% - 32px); min-height: 44px; padding: 4px 18px; border-radius: var(--round); background: var(--ink); color: var(--ground); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.toast.on { opacity: 1; pointer-events: auto; }
+.toast .link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Above the page: where you are, and the way to hide the panel. */
+.crumb { flex: none; display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 28px; font: 500 19px/1.3 var(--head); }
+.crumb .btn { margin-left: -9px; }
+
+/* The overview: each part under its title. */
+.band { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0 28px 38px; }
+.band:first-child { padding-top: 8px; }
+.band > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.lede { font: 500 32px/1.2 var(--head); text-wrap: balance; }
+.lede .n { display: inline-block; color: var(--red-text); }
+.lede + p { display: none; }
+.link { margin-left: auto; }
+.key { display: flex; gap: 3ch; margin-left: auto; color: var(--ink-2); }
+.key i { display: inline-block; width: 14px; height: 10px; margin-right: 1ch; background: var(--red); }
+.key i.all { background: var(--bar); }
+/* A row anywhere: its text lines up with the column, and its ground reaches a little further. */
+.line { display: grid; align-items: center; gap: 0 16px; width: calc(100% + 24px); margin: 0 -12px; padding: 9px 12px; border: 0; border-radius: var(--round); background: none; text-align: left; cursor: pointer; transition: background .15s; }
+.line:hover { background: var(--lift); }
+.line:focus-visible { outline-offset: -2px; }
+.line .go { width: 14px; height: 14px; color: var(--ink-3); transition: transform .25s var(--ease), color .15s; }
+.line:hover .go { color: var(--red); transform: translateX(4px); }
+#o-problems .line { grid-template-columns: 4ch 15ch minmax(0, 1fr) auto 18px; }
+#o-problems .n { text-align: right; }
+#o-visits .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 12ch; gap: 0 24px; }
+#o-visits .line > :last-child { text-align: right; }
+#o-problems > p, #o-visits > p { margin-top: 9px; }
+
+/* The chart. */
+.well { position: relative; height: 296px; isolation: isolate; touch-action: pan-y; }
+.well canvas { position: absolute; z-index: 1; top: 0; left: 0; color: var(--red); pointer-events: none; }
+.days { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(14, 1fr); }
+.day { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.day::before { content: ""; position: absolute; inset: 0 0 28px; background: var(--lift); opacity: 0; transition: opacity .15s; }
+.day:hover::before, .day:focus-visible::before { opacity: .8; }
+.day:focus-visible { outline-offset: -2px; }
+.day i { position: absolute; left: 1px; right: 1px; bottom: 28px; transition: height .4s var(--ease); }
+.day .all { background: var(--bar); opacity: .62; }
+.day .bad { display: none; background: var(--red); }
+.plain canvas { display: none; }
+.plain .day i { left: 16%; right: 16%; }
+.plain .day .bad { display: block; }
+.day span { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; line-height: 22px; color: var(--ink-3); white-space: nowrap; }
+.day.now span { color: var(--ink); }
+.tip { position: absolute; z-index: 5; top: 0; left: 0; padding: 2px .8ch; background: var(--ground); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.tip.on { opacity: 1; }
+
+/* The visits, in the panel. */
+.rail { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
+.tools { padding: 0 12px 12px; }
+.find { position: relative; display: block; }
+.find .ic { position: absolute; top: 10px; left: 0; width: 18px; height: 18px; color: var(--ink-3); }
+.find:focus-within .ic { color: var(--red); }
+.find input { width: 100%; height: 38px; padding: 0 0 0 28px; border: 0; border-bottom: 1px solid var(--line-lit); border-radius: 0; background: none; appearance: none; transition: border-color .15s; }
+.find input:hover { border-color: var(--ink-2); }
+.find input:focus { outline: none; border-color: var(--red); box-shadow: 0 1px var(--red); }
+.find input::placeholder { color: var(--ink-3); opacity: 1; }
+.find input::-webkit-search-cancel-button { display: none; }
+/* The site's tabs. */
+.seg { display: flex; flex-wrap: wrap; gap: 2.2ch; margin: 20px 0 4px; }
+.seg button { position: relative; padding: 0 0 5px; border: 0; border-bottom: 1px solid var(--line-lit); background: none; color: var(--ink-2); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: color .15s, border-color .15s; }
+.seg button::before { content: ""; position: absolute; inset: -9px -1.1ch -8px; }
+.seg button::after { content: ""; position: absolute; inset: auto 0 -2px; height: 3px; background: var(--red); filter: url(#ink); transform: scaleX(0); transform-origin: 0 50%; transition: transform .28s var(--ease); }
+.seg button:hover, .seg button[aria-pressed=true] { color: var(--ink); }
+.seg button[aria-pressed=true] { border-color: transparent; }
+.seg button[aria-pressed=true]::after { transform: none; }
+.btn.chip { justify-content: space-between; width: 100%; margin-top: 12px; }
+.chip .ic { width: 14px; height: 14px; }
+.list { position: relative; flex: 1; min-height: 0; overflow: hidden auto; }
+.list:focus { outline: none; }
+.glide { position: absolute; top: 0; left: 0; right: 0; border-radius: var(--round); background: var(--lift); transition: transform .32s var(--ease), height .32s var(--ease); }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; width: 100%; padding: 9px 12px 10px; border: 0; border-radius: var(--round); background: none; text-align: left; color: var(--ink-1); cursor: pointer; }
+.item { position: relative; }
+/* One press, on the row itself. A finger has nothing to point with, so there it always shows. */
+.quick { position: absolute; top: 2px; right: 4px; display: grid; place-items: center; width: 36px; height: 34px; padding: 0; border: 0; border-radius: var(--round); background: none; color: var(--ink-2); opacity: 0; cursor: pointer; transition: opacity .12s, color .15s; }
+.quick:hover { color: var(--red-text); }
+.binned .quick:hover { color: var(--ink); }
+.quick .ic { width: 18px; height: 18px; }
+.when { transition: opacity .12s; }
+.item:hover .quick, .quick:focus-visible { opacity: 1; }
+.item:hover .when, .item:has(.quick:focus-visible) .when { opacity: 0; }
+@media (hover: none) {
+  .quick, .item:hover .quick { opacity: 1; width: 44px; height: 44px; top: 0; right: 0; }
+  .item:hover .when { opacity: 1; }
+  .row { padding-right: 48px; }
 }
-@media (prefers-reduced-motion: reduce) { .menu { animation: none; } }`;
+.item:hover .row, .row[aria-current] { color: var(--ink); }
+.item:hover .strip::before { background: var(--ink-2); }
+.row:focus-visible { outline-offset: -2px; }
+.row > * { grid-column: 1 / -1; }
+.row > .who { grid-column: 1; }
+.row > .when { grid-column: 2; color: var(--ink-3); }
+.row .says { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.list > .soft { padding: 18px 12px; }
+/* A visit as one line. What went wrong stands up from it. */
+.strip { position: relative; display: block; height: 18px; margin: 3px 0; }
+.strip::before { content: ""; position: absolute; top: 8.5px; left: 0; right: 0; height: 1px; background: var(--line-lit); transition: background .15s; }
+/* Once is a dot. More often is a plate with the number, as long as it went on. */
+.strip i { position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 9px; background: var(--stamp); color: var(--on); font: 700 13px/18px var(--text); text-align: center; transform: translate(-50%, -50%); }
+.strip i:not(:empty) { min-width: 18px; height: 18px; border-radius: 4px; }
+.strip .rage { background: var(--tan); }
+.strip .report { border: 2px solid var(--ink); background: var(--ground); color: var(--ink); line-height: 14px; }
+.strip .moment { background: var(--ink); color: var(--ground); }
+/* Only the steps of it were kept. */
+.strip.bare::before, .item:hover .strip.bare::before { background: repeating-linear-gradient(90deg, var(--line-lit) 0 4px, transparent 4px 8px); }
+/* Where the replay is. Thin, so the number behind it can still be read. */
+.strip .at { z-index: 1; width: 2px; height: 18px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 2px var(--lift); }
+/* The one that is open. */
+.main > .watch { display: flex; overflow: hidden; }
+.open { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 28px 20px; }
+.view { --least: 0; --inset: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#close { display: none; }
 
-// rrweb 2.4.2 (MIT), its replay stylesheet unchanged.
-export const RRWEB = `.replayer-wrapper{position:relative}.replayer-mouse{position:absolute;width:20px;height:20px;transition:left .05s linear,top .05s linear;background-size:contain;background-position:center center;background-repeat:no-repeat;background-image:url(data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9JzMwMHB4JyB3aWR0aD0nMzAwcHgnICBmaWxsPSIjMDAwMDAwIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGRhdGEtbmFtZT0iTGF5ZXIgMSIgdmlld0JveD0iMCAwIDUwIDUwIiB4PSIwcHgiIHk9IjBweCI+PHRpdGxlPkRlc2lnbl90bnA8L3RpdGxlPjxwYXRoIGQ9Ik00OC43MSw0Mi45MUwzNC4wOCwyOC4yOSw0NC4zMywxOEExLDEsMCwwLDAsNDQsMTYuMzlMMi4zNSwxLjA2QTEsMSwwLDAsMCwxLjA2LDIuMzVMMTYuMzksNDRhMSwxLDAsMCwwLDEuNjUuMzZMMjguMjksMzQuMDgsNDIuOTEsNDguNzFhMSwxLDAsMCwwLDEuNDEsMGw0LjM4LTQuMzhBMSwxLDAsMCwwLDQ4LjcxLDQyLjkxWm0tNS4wOSwzLjY3TDI5LDMyYTEsMSwwLDAsMC0xLjQxLDBsLTkuODUsOS44NUwzLjY5LDMuNjlsMzguMTIsMTRMMzIsMjcuNThBMSwxLDAsMCwwLDMyLDI5TDQ2LjU5LDQzLjYyWiI+PC9wYXRoPjwvc3ZnPg==);border-color:transparent}.replayer-mouse:after{content:"";display:inline-block;width:20px;height:20px;background:#4950f6;border-radius:100%;transform:translate(-50%,-50%);opacity:.3}.replayer-mouse.active:after{animation:click .2s ease-in-out 1}.replayer-mouse.touch-device{background-image:none;width:70px;height:70px;border-width:4px;border-style:solid;border-radius:100%;margin-left:-37px;margin-top:-37px;border-color:#4950f600;transition:left 0s linear,top 0s linear,border-color .2s ease-in-out}.replayer-mouse.touch-device.touch-active{border-color:#4950f6;transition:left .25s linear,top .25s linear,border-color .2s ease-in-out}.replayer-mouse.touch-device:after{opacity:0}.replayer-mouse.touch-device.active:after{animation:touch-click .2s ease-in-out 1}.replayer-mouse-tail{position:absolute;pointer-events:none}@keyframes click{0%{opacity:.3;width:20px;height:20px}50%{opacity:.5;width:10px;height:10px}}@keyframes touch-click{0%{opacity:0;width:20px;height:20px}50%{opacity:.5;width:10px;height:10px}}`;
+/* Settings, and what to say when there is nothing. */
+.page { display: grid; grid-template-columns: minmax(0, 860px); gap: 12px; align-content: start; padding: 14px 28px 40px; }
+/* The line above says it, except on a phone. */
+.page .head .cap { display: none; }
+.page p { text-wrap: pretty; }
+.set { display: grid; grid-template-columns: 22ch minmax(0, 1fr); gap: 4px 20px; padding-bottom: 24px; }
+.set > :first-child { color: var(--ink-2); }
+.set .seg { margin: 0; }
+.set .link { margin-top: 8px; }
+
+/* The shortcuts, over everything. */
+.help { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 14px 28px 28px; border: 0; border-radius: 12px; background: var(--sheet); color: var(--ink); overflow: auto; }
+.help::backdrop { background: rgb(0 0 0 / .6); }
+.help .top { display: flex; align-items: center; justify-content: space-between; }
+.help .top .btn { margin-right: -10px; }
+.help h3 { margin: 14px 0 6px; }
+.help dl { margin: 0; }
+.help dl div { display: grid; grid-template-columns: 19ch minmax(0, 1fr); gap: 16px; padding: 4px 0; }
+.help dd { margin: 0; color: var(--ink-1); }
+kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4px; background: var(--lift); font: inherit; text-align: center; white-space: nowrap; }
+
+@container (max-width: 1000px) {
+  .panel { width: 264px; }
+  .lede { font-size: 28px; }
+}
+/* A phone. The pages move to the top, and a visit opens in place of the list. */
+@container (max-width: 760px) {
+  .app { flex-direction: column; }
+  .side { width: auto; flex-direction: row; align-items: center; gap: 12px; padding: 4px 12px; }
+  .logo { margin: 0; }
+  .nav { flex-direction: row; justify-content: space-between; gap: 0; }
+  .nav button { gap: 0; min-width: 48px; height: 56px; padding: 0 2px; font-size: 13px; }
+  .nav [data-page=settings] { margin: 0; }
+  .count { top: 1px; }
+  .panel, .main { width: auto; margin: 0; border-radius: 12px 12px 0 0; }
+  .main { flex: 1; }
+  .panel { flex: 1; order: 1; min-height: 0; padding-top: 12px; }
+  .app:not(.binned) .panel > .cap, .crumb { display: none; }
+  .panel > .cap { line-height: 40px; }
+  /* The list has the screen. What is left of the page is the word that the server is gone. */
+  .app:not(.alone) .main { flex: none; border-radius: 0; }
+  .app:not(.alone) .main > section { display: none; }
+  .down { padding-inline: 16px; }
+  .band { gap: 12px; padding: 0 16px 36px; }
+  .band:first-child, .page { padding: 24px 16px 36px; }
+  .lede + p, .page .head .cap { display: block; }
+  .key { width: 100%; gap: 2ch; margin: 6px 0 0; white-space: nowrap; }
+  .band .link { margin-left: 0; }
+  .well { height: 220px; }
+  .day span { font: 500 13px/22px var(--head); }
+  .day.now span { left: auto; }
+  #o-problems .line { grid-template-columns: 3ch minmax(0, 1fr) auto; padding-block: 11px; }
+  #o-problems .what { grid-column: 2 / -1; grid-row: 2; white-space: normal; }
+  #o-problems .go { display: none; }
+  #o-visits .line { grid-template-columns: minmax(0, 1fr) auto; padding-block: 11px; }
+  #o-visits .what { grid-column: 1 / -1; grid-row: 2; }
+  #o-visits .strip { display: none; }
+  .toast { top: auto; right: 16px; bottom: 16px; left: 16px; justify-content: space-between; }
+  .open { padding: 8px 16px 16px; }
+  #close { display: inline-flex; align-self: flex-start; margin: 0 0 6px -8px; padding: 4px 8px; }
+  .set { grid-template-columns: minmax(0, 1fr); }
+  .help { padding-inline: 16px; }
+  .help dl div { grid-template-columns: 17ch minmax(0, 1fr); gap: 10px; }
+}
+@container (max-width: 370px) { .logo { display: none; } }
+/* Movement goes. Colour changes stay. */
+@media (prefers-reduced-motion: reduce) {
+  .sk { animation: none; }
+  .nav .run, .here, .glide, .day i, .line .go, .seg button::after { transition: none; }
+  .line:hover .go { transform: none; }
+}`;

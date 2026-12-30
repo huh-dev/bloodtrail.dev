@@ -141,7 +141,7 @@ Both work from the keyboard: space plays and pauses, the arrow keys move through
 
 ### Look
 
-The player and dashboard come with their own typeface, 19 kB that is only loaded where they are, and follow the system's light or dark setting. Set `theme="light"` or `theme="dark"` to choose, and these in your CSS. With a font of your own, such as `inherit`, theirs is not loaded:
+The player and dashboard come with their own typeface, 19 kB that is only loaded where they are, and follow the system's light or dark setting. Set `theme="light"` or `theme="dark"` to choose, and these in your CSS. With a font of your own, theirs is not loaded. Give its name: `inherit` does not work here.
 
 ```css
 .replay { --bloodtrail-accent: #0a5; --bloodtrail-font: Inter, sans-serif; }

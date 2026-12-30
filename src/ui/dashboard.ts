@@ -1,167 +1,573 @@
-import type { Mark, Visit } from '../types.ts';
+import type { Visit } from '../types.ts';
+import { bloodChart, dayName } from './blood.ts';
+import { icon, LOGO, type IconName } from './icons.ts';
+import { SHORTCUTS, shortcuts } from './keys.ts';
 import { mountPlayer } from './player.ts';
-import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
+import { ago, baseOf, get, make, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
+import { daysOf, groupsOf, keyOf, knotsOf, matches, troubleOf, type Day, type Group } from './sums.ts';
 
 export interface DashboardOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
   endpoint?: string;
-  /** The visit to open first. Default the latest one. */
+  /** The visit to open first. Without one it starts at the overview. */
   visit?: string | null;
-  /** Called when another visit opens, for example to keep it in the address. */
+  /** Called when another visit opens, or none is open any more, for example to keep it in the address. */
   onVisitChange?: (id: string | null) => void;
   theme?: Theme;
 }
 
 export interface Dashboard {
-  /** Opens a visit. Null opens the latest one. */
+  /** Opens a visit. Null goes to the overview. */
   open(id: string | null): void;
   setTheme(theme: Theme): void;
   destroy(): void;
 }
 
-const HTML = `<div class="top" id="top" hidden>
-  <nav class="pick" id="pick" aria-label="Visits">
-    <button class="btn quiet icon" id="newer" aria-label="Newer visit"><svg aria-hidden="true"><use href="#i-left"/></svg></button>
-    <button class="btn chosen" id="menu-open" aria-expanded="false" aria-controls="menu"><span id="picked">choose a visit</span><svg aria-hidden="true"><use href="#i-down"/></svg></button>
-    <button class="btn quiet icon" id="older" aria-label="Older visit"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
-    <div class="menu" id="menu" hidden>
-      <label class="check"><input type="checkbox" id="only"> problems only</label>
-      <p class="hint" id="visits-note" role="status" hidden>No visits with problems.</p>
-      <ul id="visits"></ul>
+const PAGES = ['overview', 'replays', 'settings'] as const satisfies readonly IconName[];
+type Page = typeof PAGES[number];
+
+/** The visits, and what narrows them down. */
+const RAIL = `<nav class="rail" id="rail" aria-label="Visits" hidden>
+    <div class="tools" id="tools">
+      <label class="find">${icon('find')}<input type="search" id="search" placeholder="search visits" aria-label="Search visitors, pages and problems"></label>
+      <div class="seg" id="which" role="group" aria-label="Which visits"><button data-only="">all <span id="all"></span></button><button data-only="1">problems <span id="bad"></span></button></div>
+      <button class="btn chip" id="chip" hidden><span class="cut" id="only"></span>${icon('close')}</button>
     </div>
-  </nav>
-  <button class="btn quiet" id="remove">delete</button>
+    <div class="tools" id="tossed" hidden><button class="btn" id="empty-trash">empty the trash</button></div>
+    <div class="list" id="list" tabindex="-1"><div class="glide" id="glide" hidden></div><div id="rows"></div><p class="soft" id="none" role="status" hidden>no visits match.</p></div>
+  </nav>`;
+
+const HTML = `<aside class="side">
+  <div class="logo" role="img" aria-label="bloodtrail">${LOGO}</div>
+  <nav class="nav" id="nav" aria-label="Dashboard"><i class="here" id="here" hidden></i>${PAGES.map(p => `<button data-page="${p}">${icon(p)}<b>${p}</b>${p === 'replays' ? '<span class="count" id="count" hidden></span>' : ''}</button>`).join('')}</nav>
+</aside>
+<div class="panel" id="panel">
+  <h2 class="cap" id="title">Replays</h2>
+  <div class="wait" id="wait" aria-hidden="true" hidden>${'<div class="sk"></div>'.repeat(5)}</div>
+  ${RAIL}
+  <button class="folder" id="folder" hidden></button>
 </div>
-<p class="down" id="down" role="status" hidden></p>
-<section class="empty" id="empty" hidden>
-  <h2>No visits yet</h2>
-  <p>A visit shows up here a few seconds after someone opens your app. If nothing comes in, check that the app calls <code>start()</code> from <code>bloodtrail</code>, or renders <code>&lt;BloodtrailRecorder /&gt;</code>.</p>
-</section>
-<div class="view" id="view"></div>`;
+<div class="main" id="main">
+  <p class="down" id="down" role="status" hidden></p>
+  <div class="crumb"><button class="btn quiet icon" id="fold" aria-controls="panel">${icon('panel')}</button><p class="cut"><span class="soft" id="where"></span><span id="what"></span></p></div>
+  <section id="overview" aria-label="Overview" tabindex="-1" hidden>
+    <div class="band"><div><h2 class="lede" id="lede"></h2><p class="soft" id="span"></p><p class="soft" id="cut-off" hidden>older ones are not counted. <code>keepDays</code> and <code>maxVisits</code> on the server say how many are kept.</p><p class="key" aria-hidden="true"><span><i class="all"></i>all visits</span><span><i></i>with a problem</span></p></div><div class="well" id="chart"></div></div>
+    <div class="band"><div><h3 class="cap">Problems</h3><p class="soft">the same trouble in many visits, most often first.</p><button class="link" id="all-problems">see all problems</button></div><div id="o-problems"></div></div>
+    <div class="band"><div><h3 class="cap">Latest replays</h3><button class="link" data-page="replays">see all replays</button></div><div id="o-visits"></div></div>
+  </section>
+  <section class="watch" id="watch" aria-label="Replays" tabindex="-1" hidden>
+    <div class="open"><button class="btn quiet" id="close">${icon('left')}<span id="close-to"></span></button><div class="view" id="view"></div></div>
+  </section>
+  <section class="page" id="settings" tabindex="-1" aria-label="Settings" hidden><div class="head"><h2 class="cap">Settings</h2><p class="soft">for you, in this browser.</p></div><div>
+    <div class="set"><span>theme</span><div class="seg" id="s-theme" role="group" aria-label="Theme"><button data-value="">as the app</button><button data-value="dark">dark</button><button data-value="light">light</button></div></div>
+    <div class="set"><span>blood</span><div class="seg" id="s-blood" role="group" aria-label="Blood"><button data-value="">on</button><button data-value="off">off</button></div></div>
+    <div class="set"><span>shortcuts</span><div><div class="seg" id="s-keys" role="group" aria-label="Shortcuts"><button data-value="">on</button><button data-value="off">off</button></div><button class="link" id="which-keys">see all shortcuts</button></div></div>
+    <div class="set"><span>visits are kept</span><p>as long as <code>keepDays</code> and <code>maxVisits</code> on the server say.</p></div>
+    <div class="set"><span>what people type</span><p>masked in their browser, before it is sent.</p></div>
+  </div></section>
+  <section class="page" id="empty" tabindex="-1" aria-label="No visits yet" hidden><h2 class="cap">No visits yet</h2><p class="soft">open your app, and your visit shows up here. nothing? check that it calls <code>start()</code>.</p></section>
+  <section id="loading" aria-hidden="true" hidden>${[290, 170, 230].map(h => `<div class="band"><div><div class="sk" style="height:22px;width:70%"></div></div><div class="sk" style="height:${h}px"></div></div>`).join('')}</section>
+</div>
+<dialog class="help" id="help" aria-labelledby="help-title">
+  <div class="top"><h2 class="cap" id="help-title">Shortcuts</h2><button class="btn quiet icon" id="help-close" aria-label="Close">${icon('close')}</button></div>
+  ${SHORTCUTS.map(([about, keys]) => `<h3 class="soft">${about}</h3><dl>${keys.map(([keys, what]) => `<div><dt>${keys.map(k => k === '–' ? k : `<kbd>${k}</kbd>`).join(' ')}</dt><dd>${what}</dd></div>`).join('')}</dl>`).join('')}
+</dialog>
+<div class="toast" id="toast"><span id="told" role="status"></span><button class="link" id="undo" hidden></button></div>`;
 
 const EVERY = 5000;
+const STAMPS = { broke: 'broke', rage: 'rage clicks', wrote: 'wrote' };
+const who = (v: Visit) => v.user || v.browser || 'someone';
+
+/** What a viewer has chosen for this browser. Without storage it lasts as long as the page. */
+const KEPT = 'bloodtrail:dashboard';
+interface Kept { theme?: Theme; blood?: 'off'; panel?: 'off'; keys?: 'off' }
+function kept(): Kept { try { return JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Kept; } catch { return {}; } }
+function keep(what: Kept) { try { localStorage.setItem(KEPT, JSON.stringify(what)); } catch { /* it is only a preference */ } }
 
 /** Fills an element with every visit and a player. Give the element a height; it is at least 480px. */
 export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}): Dashboard {
-  const base = baseOf(options.endpoint);
-  const page = open(host, [BASE, DASHBOARD], HTML, options.theme ?? 'auto'), { $, root, signal } = page;
-  const player = mountPlayer($('view'), options.endpoint === undefined ? { theme: options.theme } : { endpoint: options.endpoint, theme: options.theme });
-  const only = $<HTMLInputElement>('only');
-  let visits: Visit[] | null = null, current: string | null = null, drawn = '';
+  const base = baseOf(options.endpoint), mine = kept(), still = matchMedia('(prefers-reduced-motion: reduce)');
+  let appTheme = options.theme ?? 'auto';
+  const view = open(host, [BASE, DASHBOARD], HTML, mine.theme ?? appTheme), { $, root, signal } = view, app = $('main').parentElement!;
 
-  const shown = () => (visits ?? []).filter(v => !only.checked || v.errors > 0 || v.rages > 0 || v.reports > 0);
+  // What the player gets for the visit it plays: the trash, or the ways out of it.
+  const tool = make('span', 'tool'), toss = make('button', 'btn quiet icon'), restore = make('button', 'btn', 'restore'), forever = make('button', 'btn', 'delete for good');
+  toss.innerHTML = icon('bin'); toss.setAttribute('aria-label', 'Move to the trash');
+  tool.append(toss, restore, forever);
+  /** Every visit the server has, those that are not in the trash, and those that are, the latest thrown away first. */
+  let visits: Visit[] | null = null, since = 0, live: Visit[] = [], trashed: Visit[] = [];
+  /** Whether the list shows the trash. */
+  let binned = false, refused = false, page: Page = 'overview', current: string | null = null;
+  let day: Day | null = null, only = false, group: { key: string; name: string } | null = null, groups: Group[] = [], shown: Visit[] = [];
+  /** What is on the screen already, by part, so nothing is drawn again under someone's hands. */
+  const drawn = new Map<string, string>();
+  /** The section that shows, and whether a visit has taken the place of the list, on a phone. */
+  let on = '', opened = false;
+  let at: HTMLElement | null = null, spot: [Visit, number] | null = null;
+
+  const player = mountPlayer($('view'), { ...options.endpoint !== undefined && { endpoint: options.endpoint }, theme: mine.theme ?? appTheme }, {
+    tool,
+    time(now) { const v = current && visits?.find(v => v.id === current); spot = v ? [v, now] : null; follow(); },
+    box: view.box, keys,
+  });
+  const chart = bloodChart($('chart'), picked => { day = picked; group = null; only = false; $<HTMLInputElement>('search').value = ''; turn('replays'); });
+  chart.setBlood(!mine.blood);
+
+  function keys() { return !mine.keys && !$<HTMLDialogElement>('help').open; }
+  /** The dot on the open visit's line. */
+  function follow() { if (at && spot) at.style.left = share(spot[1] - spot[0].from, spot[0].to - spot[0].from); }
   function strip(v: Visit) {
-    const box = make('span', 'strip'), long = v.to - v.from, marks = [...v.marks].sort((a, b) => a.at - b.at), pages = marks.filter(m => m.kind === 'page');
-    const put = (m: Mark, width?: string) => { const i = make('i', m.kind); i.style.left = share(m.at - v.from, long); if (width) i.style.width = width; box.append(i); };
-    pages.forEach((m, i) => put(m, share((pages[i + 1]?.at ?? v.to) - m.at, long)));
-    marks.filter(m => m.kind !== 'page').forEach(m => put(m));
-    return box;
+    const line = make('span', v.replay === 'none' ? 'strip bare' : 'strip');
+    // The words below it say what happened.
+    line.setAttribute('aria-hidden', 'true');
+    for (const { kind, n, at, width } of knotsOf(v)) {
+      const i = make('i', kind, n > 1 ? String(n) : '');
+      i.style.left = at * 100 + '%';
+      if (n > 1) i.style.width = width * 100 + '%';
+      line.append(i);
+    }
+    return line;
   }
-  const who = (v: Visit) => v.user || v.browser;
+  function stamp(kind: Group['kind']) { const box = make('span'); box.append(make('span', 'stamp ' + kind, STAMPS[kind])); return box; }
+  function what(v: Visit) {
+    const kind = troubleOf(v);
+    return kind === 'broke' ? (v.after ? 'after clicking ' + quote(v.after) : v.error || 'without a message')
+      : kind === 'rage' ? 'on ' + quote(v.rage) + ', and nothing happened' : 'about a problem nothing else shows';
+  }
+  const named = (g: Group) => problem(g.visits[0]!)?.[1] ?? 'only wrote about it';
+  function brief(v: Visit) { const p = problem(v); return make('span', 'what cut ' + (p ? p[0] : 'soft'), p ? p[1] : v.replay === 'none' ? 'no problems, only the steps' : 'no problems'); }
+  const go = () => { const box = make('span'); box.innerHTML = icon('right', 'go'); return box.firstElementChild!; };
+  function line(id: string, ...parts: Element[]) { const b = make('button', 'line'); b.dataset.id = id; b.append(...parts); return b; }
+
+  /** Redraws a list only when it changed. What stays keeps the focus, and moves to its new place. */
+  function fill(id: string, key: unknown, rows: () => Element[]) {
+    const now = JSON.stringify(key), box = $(id), first = !drawn.has(id);
+    if (drawn.get(id) === now) return false;
+    drawn.set(id, now);
+    const name = (n: Element) => (n as HTMLElement).dataset.id, tops = new Map([...box.children].map(n => [name(n), (n as HTMLElement).offsetTop]));
+    const focused = root.activeElement && box.contains(root.activeElement) ? name(root.activeElement.closest('[data-id]') ?? box) : undefined;
+    box.replaceChildren(...rows());
+    const back = focused && [...box.children].find(n => name(n) === focused);
+    if (back) (back.querySelector('button') ?? back as HTMLElement).focus({ preventScroll: true });
+    if (first || !tops.size) return true;
+    for (const n of box.children as HTMLCollectionOf<HTMLElement>) {
+      const was = tops.get(name(n));
+      if (was === undefined) n.animate([{ opacity: 0 }, { opacity: 1 }], 240);
+      else if (was !== n.offsetTop && !still.matches && n.offsetTop < 3000) n.animate([{ transform: `translateY(${was - n.offsetTop}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    }
+    return true;
+  }
+
+  /** Problems as rows. One opens the visits it happened in. */
+  function drawProblems(minute: number, some: Group[]) {
+    fill('o-problems', [minute, some.map(g => [g.key, g.visits.length, g.visits[0]!.last])], () => some.length ? some.map(g => {
+      const v = g.visits[0]!;
+      return line(g.key, make('span', 'n', String(g.visits.length)), stamp(g.kind), make('span', 'what cut', what(v)), make('span', 'soft', 'last ' + ago(v.last)), go());
+    }) : [make('p', 'soft', 'nothing has gone wrong.')]);
+  }
+
+  /** Whether visits are missing from the last 14 days. */
+  const short = () => since > daysOf([])[0]!.from;
+  function span() {
+    if (!short()) return 'in the last 14 days';
+    const at = new Date(since), today = at.toDateString() === new Date().toDateString();
+    return 'since ' + (today ? at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' today' : dayName({ from: since, to: since }));
+  }
+  function drawOverview(minute: number) {
+    const whole = live.filter(v => v.last >= since), days = daysOf(whole), all = days.reduce((n, d) => n + d.all, 0), bad = days.reduce((n, d) => n + d.bad, 0);
+    const more = fill('lede', [all, bad], () => { const n = make('span', 'n', String(bad)), text = make('span'); text.append(n, ` of ${all} ${all === 1 ? 'visit' : 'visits'} hit a problem`); return [text]; });
+    if (more && !still.matches) $('lede').querySelector('.n')!.animate([{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    $('span').textContent = span() + '.'; $('cut-off').hidden = !short();
+    chart.show(whole, since);
+    drawProblems(minute, groups.slice(0, 5));
+    const watchable = live.filter(v => v.replay !== 'none'), latest = (watchable.length ? watchable : live).slice(0, 5);
+    fill('o-visits', [minute, latest], () => latest.map(v => line(v.id, make('span', 'cut', who(v)), brief(v), strip(v), make('span', 'soft', ago(v.last)))));
+  }
+
+  function drawWatch(minute: number) {
+    const search = $<HTMLInputElement>('search').value.trim(), bad = live.filter(troubleOf).length;
+    $('tools').hidden = binned; $('tossed').hidden = !binned || !trashed.length;
+    $('chip').hidden = !day && !group;
+    $('only').textContent = group ? group.name : day ? 'only ' + dayName(day) : '';
+    $('chip').title = group?.name ?? '';
+    $('all').textContent = String(live.length); $('bad').textContent = String(bad);
+    for (const b of $('which').children) b.setAttribute('aria-pressed', String(!!(b as HTMLElement).dataset.only === only));
+    shown = binned ? trashed : live.filter(v => (!only || troubleOf(v)) && (!group || keyOf(v) === group.key) && (!day || (v.last >= day.from && (v.last < day.to || day.to > Date.now()))) && matches(v, search));
+    $('none').hidden = shown.length > 0;
+    $('none').textContent = binned ? 'the trash is empty.' : live.length ? 'no visits match.' : 'no visits.';
+    if (fill('rows', [minute, binned, group?.key, shown], () => shown.map(v => {
+      const item = make('div', 'item'), b = make('button', 'row'), quick = make('button', 'quick'), trouble = problem(v);
+      item.dataset.id = v.id;
+      b.append(make('span', 'who cut', who(v)), make('span', 'when', ago(v.last)), strip(v));
+      if (group ? v.report : v.report && !trouble) b.append(make('span', 'says', quote(v.report)));
+      if (!group && trouble) b.append(make('span', 'cut ' + trouble[0], trouble[1]));
+      if (v.replay === 'none') b.append(make('span', 'soft', 'only the steps'));
+      if (v.trashed) b.append(make('span', 'soft', 'deleted ' + ago(v.trashed)));
+      // Not on the way with Tab: that would be two stops for every visit, and the open one has the same in the player.
+      quick.tabIndex = -1; quick.innerHTML = icon(binned ? 'undo' : 'bin');
+      quick.title = binned ? 'Restore' : 'Move to the trash'; quick.setAttribute('aria-label', quick.title + ', ' + who(v));
+      item.append(b, quick);
+      return item;
+    }))) at = null;
+    mark();
+  }
+  /** Shows which visit is open. */
+  function mark() {
+    let row: HTMLElement | undefined;
+    for (const r of $('rows').children as HTMLCollectionOf<HTMLElement>) if (r.dataset.id === current) { row = r; r.firstElementChild!.setAttribute('aria-current', 'true'); } else r.firstElementChild!.removeAttribute('aria-current');
+    const strip = row?.querySelector('.strip');
+    if (at?.parentElement !== strip) { at?.remove(); at = null; if (strip) { at = make('i', 'at'); strip.append(at); follow(); } }
+    const glide = $('glide'), fresh = glide.hidden;
+    // Out of sight it has no place yet.
+    glide.hidden = !row?.offsetHeight;
+    if (!row || glide.hidden) return;
+    if (fresh) glide.style.transition = 'none';
+    glide.style.height = row.offsetHeight + 'px'; glide.style.transform = `translateY(${row.offsetTop}px)`;
+    if (fresh) { void glide.offsetHeight; glide.style.transition = ''; }
+  }
+
+  /** Gives the panel its room. Only the replays have one, and it goes when it was hidden, or on a phone, where a visit takes its place. */
+  function lay(still = false) {
+    const wide = app.clientWidth, phone = wide <= 760, can = page === 'replays' && (on === 'watch' || (on === 'loading' && !phone)), off = !can || (phone ? opened : mine.panel === 'off');
+    app.classList.toggle('alone', off);
+    const fold = $('fold'), name = off ? 'Show the visits' : 'Hide the visits';
+    fold.hidden = phone || !can;
+    fold.title = name + (mine.keys ? '' : ' (p)'); fold.setAttribute('aria-label', name); fold.setAttribute('aria-expanded', String(!off));
+    const now = $('nav').querySelector<HTMLElement>('[aria-current]'), here = $('here'), jump = still || here.hidden;
+    here.hidden = !now?.offsetHeight;
+    if (!now || here.hidden) return;
+    if (jump) here.style.transition = 'none';
+    Object.assign(here.style, { transform: `translate(${now.offsetLeft}px,${now.offsetTop}px)`, width: now.offsetWidth + 'px', height: now.offsetHeight + 'px' });
+    if (jump) { void here.offsetHeight; here.style.transition = ''; }
+  }
+  function crumb(of: string | undefined) { $('where').textContent = of ? (binned ? 'trash' : page) + ' / ' : ''; $('what').textContent = of ?? (binned ? 'trash' : page); }
 
   function draw() {
+    live = (visits ?? []).filter(v => !v.trashed);
+    trashed = (visits ?? []).filter(v => v.trashed).sort((a, b) => b.trashed! - a.trashed!);
+    const waiting = !visits && !refused, watching = page === 'replays', none = !!visits && !(watching ? visits : live).length && !current;
+    on = page === 'settings' ? 'settings' : watching && current ? 'watch' : waiting ? 'loading' : refused ? '' : none ? 'empty' : watching ? 'watch' : page;
+    // One that is out of sight cannot keep the focus.
+    const lost = !!root.activeElement && ($('main').contains(root.activeElement) || $('panel').contains(root.activeElement));
+    for (const s of $('main').querySelectorAll('section')) s.hidden = s.id !== on;
+    for (const b of $('nav').querySelectorAll('button')) if (b.dataset.page === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    $('wait').hidden = !waiting;
+    $('rail').hidden = on !== 'watch' || !visits;
+    $('folder').hidden = on !== 'watch' || !visits;
+    $('title').textContent = binned ? 'trash' : 'replays'; app.classList.toggle('binned', binned);
+    $('close-to').textContent = binned ? 'trash' : 'all visits';
+    const open = visits?.find(v => v.id === current);
+    tool.hidden = !open; toss.hidden = !!open?.trashed; restore.hidden = forever.hidden = !open?.trashed;
+    groups = groupsOf(live);
+    lay();
+    if (lost && !root.activeElement?.checkVisibility()) $(on || 'main').focus({ preventScroll: true });
+    crumb(page === 'overview' ? span().replace('in the ', '') : page === 'replays' && open ? who(open) : undefined);
     if (!visits) return;
-    const list = shown(), v = visits.find(v => v.id === current), at = list.findIndex(v => v.id === current);
-    $('top').hidden = !visits.length;
-    $('empty').hidden = visits.length > 0 || !!current;
-    $('view').hidden = !$('empty').hidden;
-    $('remove').hidden = !v;
-    $<HTMLButtonElement>('newer').disabled = at < 0 ? !list.length : at === 0;
-    $<HTMLButtonElement>('older').disabled = at < 0 || at === list.length - 1;
-    $('visits-note').hidden = list.length > 0;
-    const key = JSON.stringify([list, current, visits.length, Math.floor(Date.now() / 60000)]);
-    if (key === drawn) return;
-    drawn = key;
-    const trouble = v && problem(v);
-    $('picked').replaceChildren(...v ? [make('span', '', ago(v.last)), make('span', 'who', who(v) + ', ' + many(v.pages, 'page')), ...trouble ? [make('span', trouble[0], v.errors ? many(v.errors, 'error') : 'kept clicking')] : []] : [make('span', '', 'choose a visit')]);
-    const focused = (root.activeElement?.closest('.item') as HTMLElement | null)?.dataset.id;
-    $('visits').replaceChildren(...list.map(v => {
-      const item = make('button', 'item'), top = make('span', '', ago(v.last) + ' '), what = problem(v);
-      item.dataset.id = v.id;
-      if (v.id === current) item.setAttribute('aria-current', 'true');
-      top.append(make('span', 'who', [v.user, v.entry || 'unknown page', v.browser].filter(Boolean).join(', ')));
-      item.append(top, strip(v));
-      if (v.reports) item.append(make('span', 'why', quote(v.report)));
-      if (what) item.append(make('span', 'why ' + what[0], what[1]));
-      const li = make('li'); li.append(item); return li;
-    }));
-    if (focused) $('visits').querySelector<HTMLElement>(`[data-id="${focused}"]`)?.focus();
+    // Times are in minutes, so a list is new once a minute.
+    const minute = Math.floor(Date.now() / 60000);
+    const bad = live.filter(troubleOf).length;
+    $('count').textContent = String(bad); $('count').hidden = !bad;
+    $('nav').querySelector('[data-page=replays]')!.setAttribute('aria-label', 'replays' + (bad ? ', ' + bad + ' with a problem' : ''));
+    const folder = binned + ' ' + trashed.length;
+    if (drawn.get('folder') !== folder) {
+      drawn.set('folder', folder);
+      $('folder').innerHTML = binned ? icon('left') + 'all visits' : icon('bin') + 'trash' + (trashed.length ? `<span class="n">${trashed.length}</span>` : '');
+    }
+    if (on === 'overview') drawOverview(minute);
+    if (on === 'watch') drawWatch(minute);
   }
 
-  function go(id: string | null, tell = true) {
+  function choose(id: string | null, tell = true) {
     if (id === current) return;
-    current = id;
-    unsure();
+    current = id; spot = null;
+    calm();
     player.show(id);
-    draw();
     if (tell) options.onVisitChange?.(id);
   }
+  /** On a phone the visit takes the place of the list. */
+  const reveal = (visit: boolean) => { opened = visit; };
+
+  /** Goes to a page, and there to a visit: the one asked for, or the first that is listed. */
+  function turn(to: Page, id: string | null = null) {
+    const from = page;
+    lead(to, id);
+    if (from !== to) enter(PAGES.indexOf(to) < PAGES.indexOf(from));
+  }
+  /** Brings in the page that was turned to, from the side it lies on in the rail. What moves is only what is new: the rail and the sheets stay. */
+  function enter(up: boolean) {
+    const from = still.matches ? { opacity: 0 } : { opacity: 0, transform: `translateY(${up ? -14 : 14}px)` };
+    for (const part of [on && $(on), ...$('panel').children]) {
+      if (part && part.checkVisibility()) part.animate([from, {}], { duration: still.matches ? 150 : 320, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    }
+  }
+  function lead(to: Page, id: string | null) {
+    page = to;
+    reveal(!!id);
+    if (to !== 'replays') { day = group = null; binned = false; choose(null); draw(); return; }
+    if (id) choose(id);
+    draw();
+    if (!current || !shown.some(v => v.id === current)) if (!id && shown[0]) { choose(shown[0].id); draw(); }
+    const row = $('rows').querySelector<HTMLElement>('[aria-current]')?.parentElement;
+    // Counted from where the row will rest: it may still be on its way there.
+    const list = $('list');
+    list.scrollTop = row ? Math.max(0, row.offsetTop + row.offsetHeight - list.clientHeight) : 0;
+  }
+  /** One visit from outside the list, with nothing in the way of finding it there. */
+  function watch(id: string) { day = group = null; binned = !!visits?.find(v => v.id === id)?.trashed; only = false; $<HTMLInputElement>('search').value = ''; turn('replays', id); $('watch').focus({ preventScroll: true }); }
 
   async function refresh() {
-    try { ({ visits } = await get(base + '/visits', signal) as { visits: Visit[] }); } catch (e) {
+    // What was on its way while someone changed the list would undo that here for a moment.
+    const before = edits, first = !visits;
+    try {
+      const got = await get(base + '/visits', signal) as { visits: Visit[]; since: number };
+      if (saving || before !== edits) return;
+      visits = got.visits; since = got.since;
+    } catch (e) {
       if (signal.aborted) return;
       const status = statusOf(e);
+      refused = status === 401 || status === 403;
       $('down').hidden = false;
-      $('down').textContent = status === 401 || status === 403 ? 'You do not have permission to watch recordings.' : 'Cannot reach the server. ' + (visits ? 'These visits may be out of date. ' : '') + 'Trying again.';
+      const text = refused ? 'you do not have permission to watch recordings.' : 'cannot reach the server. ' + (visits ? 'these visits may be out of date. ' : '') + 'trying again.';
+      if ($('down').lastChild?.textContent !== text) $('down').replaceChildren(make('span', 'stamp', refused ? 'closed' : 'offline'), text);
+      if (refused) visits = null;
+      draw();
       return;
     }
     if (signal.aborted) return;
+    refused = false;
     $('down').hidden = true;
-    // Straight to the latest visit, and to the first one that comes in.
-    if (!current && visits[0]) go(visits[0].id);
-    draw();
+    if (first && current) binned = !!visits.find(v => v.id === current)?.trashed;
+    // Straight to a visit, also to the first one that comes in.
+    if (!current && page === 'replays') turn(page); else draw();
   }
 
-  function menu(on: boolean, back = false) {
-    if ($('menu').hidden === !on) return;
-    $('menu').hidden = !on;
-    $('menu-open').setAttribute('aria-expanded', String(on));
-    if (on) ($('visits').querySelector<HTMLElement>('[aria-current]') ?? only).focus();
-    else if (back) $('menu-open').focus();
-  }
-  $('menu-open').addEventListener('click', () => menu(!!$('menu').hidden));
-  $('visits').addEventListener('click', e => {
-    const item = (e.target as Element).closest<HTMLElement>('.item');
-    if (item) { go(item.dataset.id!); menu(false, true); }
+  app.addEventListener('click', e => {
+    const to = (e.target as Element).closest<HTMLElement>('[data-page]')?.dataset.page as Page | undefined;
+    if (!to) return;
+    day = group = null; only = binned = false;
+    turn(to);
   });
-  $('pick').addEventListener('keydown', e => {
-    if (e.key === 'Escape') menu(false, true);
-    if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || $('menu').hidden) return;
-    e.preventDefault();
-    const stops = [only, ...$('visits').querySelectorAll<HTMLElement>('.item')], at = stops.indexOf(root.activeElement as HTMLElement);
-    stops[Math.min(stops.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]!.focus();
+  $('all-problems').addEventListener('click', () => { only = true; turn('replays'); $('watch').focus({ preventScroll: true }); });
+  $('o-visits').addEventListener('click', e => { const hit = (e.target as Element).closest<HTMLElement>('.line'); if (hit) watch(hit.dataset.id!); });
+  $('o-problems').addEventListener('click', e => {
+    const key = (e.target as Element).closest<HTMLElement>('.line')?.dataset.id, g = groups.find(g => g.key === key);
+    if (!g) return;
+    group = { key: g.key, name: named(g) }; day = null; only = false; $<HTMLInputElement>('search').value = '';
+    turn('replays');
+    $($('view').checkVisibility() ? 'watch' : 'list').focus({ preventScroll: true });
   });
-  document.addEventListener('pointerdown', e => { if (!e.composedPath().includes($('pick'))) menu(false); }, { signal });
-  $('pick').addEventListener('focusout', e => { if (e.relatedTarget && !$('pick').contains(e.relatedTarget as Node)) menu(false); });
-  const beside = (by: number) => { const list = shown(), at = list.findIndex(v => v.id === current), v = list[at < 0 ? 0 : at + by]; if (v) go(v.id); };
-  $('newer').addEventListener('click', () => beside(-1));
-  $('older').addEventListener('click', () => beside(1));
-  only.addEventListener('change', draw);
+  $('rows').addEventListener('click', e => {
+    const hit = (e.target as Element).closest<HTMLElement>('.item'), v = hit && visits?.find(v => v.id === hit.dataset.id);
+    if (!v) return;
+    if ((e.target as Element).closest('.quick')) { void move(v.id, !v.trashed); return; }
+    choose(v.id); reveal(true); draw();
+  });
+  $('search').addEventListener('input', draw);
+  $('which').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { only = !!b.dataset.only; draw(); } });
+  $('chip').addEventListener('click', () => { day = group = null; draw(); $('search').focus(); });
+  $('close').addEventListener('click', () => { reveal(false); draw(); ($('rows').querySelector<HTMLElement>('[aria-current]') ?? $(binned ? 'list' : 'search')).focus(); });
+  $('folder').addEventListener('click', () => { binned = !binned; day = group = null; choose(null); turn('replays'); });
 
-  // Deleting asks once, in place.
-  let sure: ReturnType<typeof setTimeout> | undefined;
-  function unsure() { clearTimeout(sure); sure = undefined; $('remove').textContent = 'delete'; $('remove').classList.remove('sure'); }
-  $('remove').addEventListener('click', async () => {
-    if (!sure) { $('remove').textContent = 'delete for good?'; $('remove').classList.add('sure'); sure = setTimeout(unsure, 4000); return; }
-    const id = current;
-    unsure();
+  // From the search straight to what it found.
+  $('search').addEventListener('keydown', e => {
+    const search = $<HTMLInputElement>('search');
+    if (e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (search.value) { search.value = ''; draw(); } else $($('view').checkVisibility() ? 'watch' : 'list').focus({ preventScroll: true });
+    } else if (e.key === 'ArrowDown' || (e.key === 'Enter' && search.value)) {
+      e.preventDefault();
+      const v = shown.find(v => v.id === current) ?? shown[0];
+      if (!v) return;
+      if (e.key === 'Enter') reveal(true);
+      if (e.key === 'Enter' || $('view').checkVisibility()) { choose(v.id); draw(); }
+      const row = rowOf(v.id);
+      (row?.checkVisibility() ? row : $('watch')).focus();
+    }
+  });
+
+  const rowOf = (id: string) => [...$('rows').children as HTMLCollectionOf<HTMLElement>].find(r => r.dataset.id === id)?.querySelector('button');
+  let stepped = 0;
+  /** To the next visit in the list. */
+  function step(by: 1 | -1, held: boolean) {
+    // Every visit is fetched, so a key that is held down does not race through them.
+    if (held && performance.now() - stepped < 200) return;
+    stepped = performance.now();
+    const focused = root.activeElement, inRows = $('rows').contains(focused);
+    if (!$('view').checkVisibility()) {
+      // The list alone, on a phone. Enter opens one.
+      const rows = [...$('rows').querySelectorAll<HTMLElement>('.row')], at = rows.indexOf(focused as HTMLElement);
+      rows[at < 0 ? 0 : at + by]?.focus();
+    } else {
+      const at = shown.findIndex(v => v.id === current), v = shown[at < 0 ? 0 : at + by];
+      if (!v) return;
+      choose(v.id); draw();
+      const row = rowOf(v.id);
+      if (inRows) row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  /** Scrolls the page that shows, when the focus is somewhere the browser would not do it from. */
+  function scroll(key: string, held: boolean) {
+    const section = on ? $(on) : null, sheet = section?.clientHeight ?? 0;
+    if (!section || section.contains(root.activeElement)) return false;
+    const by = ({ ArrowDown: 60, ArrowUp: -60, ' ': sheet * .85, PageDown: sheet * .85, PageUp: -sheet * .85, Home: -section.scrollHeight, End: section.scrollHeight } as Record<string, number>)[key];
+    if (by === undefined) return false;
+    section.scrollBy({ top: by, behavior: held || still.matches ? 'instant' : 'smooth' });
+    return true;
+  }
+  const help = $<HTMLDialogElement>('help');
+  shortcuts(view.box, signal, true, (key, e) => {
+    if (!keys()) {
+      if (key !== '?' || !help.open) return false;
+      help.close();
+      return true;
+    }
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      if (e.shiftKey) return false;
+      if (on !== 'watch') return scroll(key, e.repeat);
+      step(key === 'ArrowDown' ? 1 : -1, e.repeat);
+      return true;
+    }
+    if (key === 'Escape') {
+      if (armed) calm(); else if ($('close').checkVisibility()) $('close').click(); else return false;
+      return true;
+    }
+    if (on !== 'watch' && scroll(key, e.repeat)) return true;
+    if (e.repeat) return false;
+    const to = PAGES[Number(key) - 1];
+    if (to) $('nav').querySelector<HTMLElement>(`[data-page=${to}]`)!.click();
+    else if (key === '/') {
+      if (page !== 'replays' || binned) { binned = false; turn('replays'); }
+      if (opened) { reveal(false); draw(); }
+      if (!$('fold').hidden && mine.panel) $('fold').click();
+      $<HTMLInputElement>('search').focus(); $<HTMLInputElement>('search').select();
+    } else if (key === 'p') { if (!$('fold').hidden) $('fold').click(); } else if (key === '?') help.showModal();
+    else if (key === 'z' && !$('undo').hidden) $('undo').click();
+    else if ((key === 'Delete' || key === 'Backspace') && on === 'watch') {
+      // The open visit, or on a phone the one in the list that has the focus.
+      const id = $('view').checkVisibility() ? current : root.activeElement?.closest<HTMLElement>('.item')?.dataset.id;
+      // From the trash it would be for good, so that takes a button.
+      if (id && !binned) void move(id, true);
+    } else return false;
+    return true;
+  });
+  $('which-keys').addEventListener('click', () => help.showModal());
+  $('help-close').addEventListener('click', () => help.close());
+  // A press on what is around it.
+  help.addEventListener('click', e => { if (e.target === help) help.close(); });
+
+  // What cannot be undone asks once, in place.
+  let armed: { button: HTMLElement; text: string; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  function calm() {
+    if (!armed) return;
+    clearTimeout(armed.timer);
+    armed.button.textContent = armed.text; armed.button.classList.remove('sure');
+    armed = null;
+  }
+  function sure(button: HTMLElement, text: string) {
+    if (armed?.button === button) {
+      // The second half of a double click is not an answer.
+      if (performance.now() - armed.at < 400) return false;
+      calm();
+      return true;
+    }
+    calm();
+    armed = { button, text: button.textContent!, at: performance.now(), timer: setTimeout(calm, 4000) };
+    button.textContent = text; button.classList.add('sure');
+    return false;
+  }
+
+  // One line at the bottom says what happened, and how to take it back.
+  let quiet: ReturnType<typeof setTimeout> | undefined, act: (() => void) | null = null;
+  function hush() {
+    // Not from under someone's hand.
+    if ($('toast').matches(':hover, :focus-within')) { quiet = setTimeout(hush, 1500); return; }
+    $('toast').classList.remove('on'); $('undo').hidden = true; $('told').textContent = '';
+  }
+  function say(text: string, button = '', does: (() => void) | null = null) {
+    clearTimeout(quiet);
+    $('told').textContent = text; $('undo').textContent = button; $('undo').hidden = !button; act = does;
+    $('toast').classList.add('on');
+    quiet = setTimeout(hush, 7000);
+  }
+  $('undo').addEventListener('click', () => { const does = act; act = null; $('undo').hidden = true; does?.(); });
+
+  /** Counts every change made here, and those the server has not answered yet. */
+  let edits = 0, saving = 0;
+  async function ask(method: string, path: string, body?: unknown) {
+    edits++; saving++;
     try {
-      const r = await fetch(base + '/visits/' + id, { method: 'DELETE', signal });
-      if (!r.ok && r.status !== 404) throw new Error(String(r.status));
-      // A list that was already on its way can still have it, so take it out here too.
-      visits = (visits ?? []).filter(v => v.id !== id);
-      if (current === id) go(visits[0]?.id ?? null);
+      const r = await fetch(base + path, { method, signal, ...body !== undefined && { body: JSON.stringify(body) } });
+      if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw Object.assign(new Error(path), { status: r.status });
+    } finally { edits++; saving--; }
+  }
+  /** After visits have left the list: opens the one that took the place of the open one, and keeps the keyboard there. */
+  function close(gone: (v: Visit) => boolean) {
+    const place = shown.findIndex(v => v.id === current), inRows = $('rows').contains(root.activeElement), inView = $('view').contains(root.activeElement);
+    const at = inRows ? shown.findIndex(v => v.id === root.activeElement!.closest<HTMLElement>('.item')?.dataset.id) : place;
+    const left = shown.filter(v => !gone(v)), next = (from: number) => (shown.slice(from).find(v => !gone(v)) ?? left.at(-1))?.id ?? null;
+    const focus = at >= 0 ? next(at) : null;
+    if (place >= 0 && gone(shown[place]!)) { reveal(false); choose(next(place)); }
+    draw();
+    if (inRows || (inView && !root.activeElement?.checkVisibility())) ((focus && rowOf(focus)) || $('list')).focus({ preventScroll: true });
+  }
+  /** Puts a visit in the trash, or takes it out. It shows at once, and is put back if the server does not agree. */
+  async function move(id: string, into: boolean, undoing = false) {
+    const v = visits?.find(v => v.id === id), was = v?.trashed;
+    if (!v || !!was === into) return;
+    const wasOpen = current === id, set = (v: Visit, at: number | undefined) => { if (at) v.trashed = at; else delete v.trashed; };
+    set(v, into ? Date.now() : undefined);
+    if (undoing && page === 'replays' && !!v.trashed === binned) { choose(id); draw(); } else close(o => o.id === id);
+    say(into ? 'moved to the trash.' : 'restored.', undoing ? '' : 'undo', () => void move(id, !into, wasOpen));
+    try { await ask('PATCH', '/visits/' + id, { trashed: into }); } catch (e) {
+      if (signal.aborted) return;
+      const now = visits?.find(v => v.id === id);
+      if (now) set(now, was);
       draw();
-    } catch { if (!signal.aborted) $('remove').textContent = 'could not delete'; }
-  });
+      say(statusOf(e) === 404 ? 'this visit is already gone.' : statusOf(e) === 405 ? 'the server route does not take PATCH yet. update it, or start it again.' : 'could not ' + (into ? 'delete' : 'restore') + ' it. try again in a moment.');
+    }
+  }
+  async function destroyAll(path: string, gone: (v: Visit) => boolean, done: string) {
+    try {
+      await ask('DELETE', path);
+      if (signal.aborted) return;
+      visits = (visits ?? []).filter(v => !gone(v));
+      close(gone);
+      say(done);
+    } catch { if (!signal.aborted) say('could not delete. try again in a moment.'); }
+  }
+  toss.addEventListener('click', () => { if (current) void move(current, true); });
+  restore.addEventListener('click', () => { if (current) void move(current, false); });
+  forever.addEventListener('click', () => { const id = current; if (id && sure(forever, 'delete for good?')) void destroyAll('/visits/' + id, v => v.id === id, 'deleted for good.'); });
+  $('empty-trash').addEventListener('click', () => { if (sure($('empty-trash'), trashed.length === 1 ? 'delete 1 visit for good?' : `delete ${trashed.length} visits for good?`)) void destroyAll('/trash', v => !!v.trashed, 'the trash is empty.'); });
 
-  if (options.visit) go(options.visit, false);
+  function paint() {
+    const theme = mine.theme ?? appTheme;
+    view.setTheme(theme); player.setTheme(theme); chart.dye();
+    for (const [id, value] of [['s-theme', mine.theme], ['s-blood', mine.blood], ['s-keys', mine.keys]] as const) for (const b of $(id).children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.value === (value ?? '')));
+  }
+  $('s-theme').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { mine.theme = (b.dataset.value || undefined) as Theme | undefined; keep(mine); paint(); } });
+  $('s-blood').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { mine.blood = (b.dataset.value || undefined) as Kept['blood']; keep(mine); chart.setBlood(!mine.blood); paint(); } });
+  $('s-keys').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { mine.keys = (b.dataset.value || undefined) as Kept['keys']; keep(mine); paint(); lay(); } });
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => chart.dye(), { signal });
+
+  $('fold').addEventListener('click', () => { mine.panel = mine.panel ? undefined : 'off'; keep(mine); lay(); mark(); });
+  const room = new ResizeObserver(() => { lay(true); if (on === 'watch') mark(); });
+  room.observe(app);
+
+  paint();
+  if (options.visit) { choose(options.visit, false); page = 'replays'; reveal(true); }
+  draw();
   void refresh();
   const timer = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, EVERY);
   return {
-    open: id => go(id ?? visits?.[0]?.id ?? null, false),
-    setTheme(theme) { page.setTheme(theme); player.setTheme(theme); },
-    destroy() { clearInterval(timer); clearTimeout(sure); player.destroy(); page.close(); },
+    open(id) {
+      if (id === current && (id || page === 'overview')) return;
+      if (id) { choose(id, false); watch(id); } else { choose(null, false); turn('overview'); }
+    },
+    setTheme(theme) { appTheme = theme; paint(); },
+    destroy() { clearInterval(timer); calm(); clearTimeout(quiet); room.disconnect(); chart.close(); player.destroy(); view.close(); },
   };
 }
