@@ -16,7 +16,7 @@ export function app(storage: Storage, options: Partial<BloodtrailOptions> = {}) 
   return {
     trail, call,
     send: (body: string | Uint8Array<ArrayBuffer>, headers: Record<string, string> = {}) => call('POST', '/trail', { origin: 'http://app.test', ...headers }, body),
-    list: async () => (await call('GET', '/visits', { cookie: 'admin' })).json() as Promise<Visit[]>,
+    list: async () => ((await (await call('GET', '/visits', { cookie: 'admin' })).json()) as { visits: Visit[] }).visits,
     read: async (id = ID) => (await call('GET', '/visits/' + id, { cookie: 'admin' })).json() as Promise<Recording>,
   };
 }

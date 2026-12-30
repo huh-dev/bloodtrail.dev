@@ -5,8 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { createBloodtrail, fileStorage, toNode, type BloodtrailOptions, type Recording, type Storage } from '../src/server/index.ts';
-import { MAX_MARKS } from '../src/server/visits.ts';
+import { createBloodtrail, fileStorage, toNode, type BloodtrailOptions, type Recording, type Storage, type Visit } from '../src/server/index.ts';
+import { MAX_MARKS, wholeSince } from '../src/server/visits.ts';
 import { app, batch, folder, ID, OTHER, STEPS } from './helpers.ts';
 
 test('watching and deleting need permission, on every route', async () => {
@@ -91,6 +91,19 @@ test('what happened in the same millisecond stays in the order it was sent', asy
   const batches = [10, 9, 2].map(n => ({ key: 'ab12cd34-' + n, steps: [], events: [{ type: 11, timestamp: 5, data: n }] }));
   const { read } = app({ read: async () => ({ visit: {}, batches }) } as unknown as Storage);
   assert.deepEqual((await read()).events.map(e => e.data), [2, 9, 10]);
+});
+
+test('the list says from when on every visit is there', async () => {
+  const since = async (options: Partial<BloodtrailOptions>) => {
+    const { send, call } = app(fileStorage(await folder()), options);
+    await send(batch('a1'));
+    return ((await (await call('GET', '/visits', { cookie: 'admin' })).json()) as { since: number }).since;
+  };
+  assert.ok(Math.abs(await since({ keepDays: 3 }) - (Date.now() - 3 * 86400e3)) < 5000);
+  assert.ok(Math.abs(await since({ maxVisits: 1 }) - Date.now()) < 5000);
+  const visits = (what: string) => [...what].map((c, i) => ({ last: 100 - i, errors: Number(c === 'x'), rages: 0, reports: 0, marks: [] as Visit['marks'] }) as Visit);
+  // Room for all of them, the oldest one without a problem, and only problems left in the older half.
+  assert.deepEqual([wholeSince(visits('...'), 4), wholeSince(visits('.x..xx'), 6), wholeSince(visits('..xxxx'), 6), wholeSince(visits('xxxx'), 4), wholeSince([], 0)], [0, 97, 98, 99, 0]);
 });
 
 test('a storage that fails gives a 500, not a crash', async t => {

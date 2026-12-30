@@ -85,6 +85,12 @@ export function overLimit(visits: Visit[], max: number): Visit[] {
   return [...rest.filter(first), ...rest.filter(v => !first(v))].slice(max - half);
 }
 
+/** From when on every visit is still there. Before that `overLimit` may have left only those that matter. 0 if there was room for all. */
+export function wholeSince(visits: Visit[], max: number): number {
+  if (visits.length < max) return 0;
+  return visits[Math.max(Math.ceil(max / 2) - 1, visits.findLastIndex(v => !matters(v)))]?.last ?? 0;
+}
+
 /** The visit with one more batch counted in. */
 export function addBatch(found: StoredVisit | null, batch: Batch, got: number, bytes: number): StoredVisit {
   const v: Visit = found ? { ...found.visit, marks: [...found.visit.marks] } : {

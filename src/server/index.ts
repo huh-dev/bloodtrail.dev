@@ -1,6 +1,6 @@
 import type { Recording, Visit } from '../types.ts';
 import type { Storage } from './storage.ts';
-import { addBatch, overLimit, readBatch, validId } from './visits.ts';
+import { addBatch, overLimit, readBatch, validId, wholeSince } from './visits.ts';
 
 export { fileStorage } from './files.ts';
 export { postgresSchema, postgresStorage, type Query } from './postgres.ts';
@@ -171,7 +171,9 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     }
     if (id === undefined && method === 'GET') {
       await sweepSometimes();
-      return json(await visits());
+      const all = await visits();
+      // `since` is from when on they are all there, so that nothing is counted for days that are not.
+      return json({ visits: all, since: Math.max(Date.now() - keepDays * DAY, wholeSince(all, maxVisits)) });
     }
     if (id !== undefined && method === 'GET') {
       const recording = await read(id);

@@ -99,7 +99,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   }
 
   async function refresh() {
-    try { visits = await get(base + '/visits', signal) as Visit[]; } catch (e) {
+    try { ({ visits } = await get(base + '/visits', signal) as { visits: Visit[] }); } catch (e) {
       if (signal.aborted) return;
       const status = statusOf(e);
       $('down').hidden = false;
