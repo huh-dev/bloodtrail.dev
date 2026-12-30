@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" class="root">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="CANARYCSRF9f3a">
+<meta name="theme-color" content="#aa0000">
+<title>CANARYTITLE page</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="img/dot.png">
+<style>
+  .inline { color: rgb(0, 0, 200); }
+  .box { padding: 4px; margin: 4px 0; }
+  .fixed { display: block; width: 240px; height: 22px; overflow: hidden; white-space: nowrap; }
+  .scroller { height: 60px; overflow: auto; width: 200px; }
+  .scroller > div { height: 400px; }
+  iframe { border: 1px solid rgb(120, 120, 120); display: block; }
+</style>
+<script>window.secretFromScript = 'CANARYSCRIPTx1';</script>
+</head>
+<body>
+<!-- CANARYCOMMENT a comment -->
+<h1 id="h" class="inline">Kitchen</h1>
+<noscript><p>CANARYNOSCRIPT</p></noscript>
+<p id="p1" class="box">Plain <b>bold</b> text &amp; entity</p>
+<p id="masked" class="fixed" data-trail-mask>CANARYMASK Jane Doe <i>CANARYMASKINNER</i></p>
+<div id="words" class="fixed" data-trail-mask><img src="img/dot.png" alt="CANARYALT" title="CANARYTIP"><input type="submit" value="CANARYBUTTON"><input placeholder="CANARYHINT" aria-label="CANARYLABEL"></div>
+<div id="blocked" class="box" style="height: 40px" data-trail-block><span>CANARYBLOCK</span><img src="img/pic.png" alt="CANARYBLOCKALT"><input value="CANARYBLOCKVAL"></div>
+<div id="edit" class="fixed" contenteditable>CANARYEDIT text</div>
+<img id="img" src="img/dot.png" srcset="img/dot.png 1x, img/pic.png 2x" width="16" height="16" alt="dot">
+<div id="bg" class="bg box">background from css</div>
+<svg id="svg" width="60" height="30" viewBox="0 0 60 30"><defs><linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><symbol id="sym" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></symbol></defs><rect width="30" height="30" fill="url(#g)"/><use href="#sym" x="32" width="20" height="20"/><foreignObject x="0" y="0" width="30" height="30"><div xmlns="http://www.w3.org/1999/xhtml" id="fo">fo</div></foreignObject></svg>
+<form id="form" action="/nowhere" onsubmit="return false">
+  <input id="text" name="text" type="text" value="CANARYPREFILL">
+  <input id="empty" name="empty" type="text" placeholder="placeholder shown">
+  <input id="email" type="email">
+  <input id="pass" type="password" autocomplete="current-password">
+  <input id="hid" type="hidden" name="token" value="CANARYHIDDEN77">
+  <input id="num" type="number" value="4242424242">
+  <input id="date" type="date" value="1984-07-09">
+  <input id="range" type="range" min="0" max="10" value="7">
+  <input id="check" type="checkbox" checked>
+  <input id="check2" type="checkbox">
+  <input id="r1" type="radio" name="r" value="a"> <input id="r2" type="radio" name="r" value="b" checked>
+  <select id="sel"><option value="one">One</option><option value="two" selected>Two</option></select>
+  <textarea id="area">CANARYAREA default</textarea>
+  <input id="sub" type="submit" value="Send it">
+  <button id="btn" type="button" onclick="window.CANARYHANDLER = 1" onboarding="kept">Press</button>
+</form>
+<details id="det"><summary id="sum">More</summary><p>Inside details</p></details>
+<dialog id="dlg"><p>Dialog text</p></dialog>
+<div id="scroller" class="scroller"><div>tall</div></div>
+<x-card id="card"><span slot="title">Slotted</span></x-card>
+<div id="host2"></div>
+<iframe id="frame" src="frame.html" width="300" height="80"></iframe>
+<iframe id="cross" src="http://localhost:4712/other.html" width="200" height="40"></iframe>
+<iframe id="blank" width="50" height="20"></iframe>
+<ul id="list"><li>a</li><li>b</li><li>c</li><li>d</li><li>e</li></ul>
+<div id="stage"></div>
+<div id="fuzz"><p>seed</p></div>
+<div style="height: 1500px" id="tall"></div>
+<script>
+  customElements.define('x-card', class extends HTMLElement {
+    constructor() { super(); const r = this.attachShadow({ mode: 'open' }); r.innerHTML = '<style>:host{display:block;border:1px solid rgb(10,20,30)} b{color:rgb(1,2,3)}</style><b>shadow</b> <slot name="title"></slot><input id="sin" type="text">'; }
+  });
+</script>
+<script src="/read.js"></script>
+<script src="/fuzz.js"></script>
+<script type="module">import * as recorder from '/bloodtrail/recorder.js'; window.recorder = recorder; recorder.start(JSON.parse(new URLSearchParams(location.search).get('start') ?? '{}'));</script>
+</body></html>

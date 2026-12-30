@@ -1,0 +1,4 @@
+body { font: 14px/1.4 Helvetica, Arial, sans-serif; margin: 8px; }
+.bg { background: url(../img/pic.png) repeat; color: rgb(0, 100, 0); }
+#list li { color: rgb(100, 0, 0); }
+@media (min-width: 100px) { .inline { text-decoration: underline; } }

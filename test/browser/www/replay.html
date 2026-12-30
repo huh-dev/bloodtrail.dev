@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Replay</title><style>body { margin: 0; } #host { width: 1500px; height: 1000px; }</style></head>
+<body>
+<div id="host"></div>
+<script src="/read.js"></script>
+<script type="module">
+  // ?visit= is the visit to play, in the player. With ?direct= and the name of rrweb's file, rrweb plays it by itself
+  // and changes the page directly, as it does while a replay runs. When the player jumps, rrweb works on a copy of
+  // the page and then makes the page like the copy, which is other code.
+  const query = new URLSearchParams(location.search), host = document.getElementById('host'), visit = query.get('visit');
+  if (query.get('direct')) {
+    const [{ Replayer }, { forPlayer }, { withStars }, recording] = await Promise.all([
+      import('/bloodtrail/' + query.get('direct')), import('/dist/ui/rrweb.js'), import('/dist/stars.js'),
+      fetch('/api/bloodtrail/visits/' + visit).then(answer => answer.json()),
+    ]);
+    const direct = new Replayer(forPlayer(recording.events).map(withStars), { root: host, useVirtualDom: false, mouseTail: false, showWarning: true, triggerFocus: false, skipInactive: false });
+    direct.pause(1);
+    window.frameOf = () => direct.iframe;
+    window.goTo = at => direct.pause(at);
+    window.shown = () => true;
+  } else {
+    const { mountPlayer } = await import('/bloodtrail/player.js');
+    mountPlayer(host, { visit });
+    const root = () => host.firstElementChild?.shadowRoot, $ = id => root().getElementById(id);
+    window.frameOf = () => root()?.querySelector('iframe');
+    window.goTo = at => { $('seek').value = String(at); $('seek').dispatchEvent(new Event('input')); };
+    window.shown = () => !!window.frameOf() && !$('deck').hidden;
+    /** From the start to the end, at four times the speed. */
+    window.playAll = () => { window.goTo(0); setTimeout(() => { $('speed').click(); $('speed').click(); $('play').click(); }, 200); };
+    window.played = () => Number($('seek').value) >= Number($('seek').max) && $('play').getAttribute('aria-label') === 'Play';
+  }
+  const drawn = wait => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, wait))));
+  /** The replayed page at a moment of the visit. */
+  window.readAt = async at => { if (at !== null) window.goTo(at); await drawn(120); return __read(window.frameOf().contentDocument, false); };
+  window.ready = true;
+</script>
+</body>
+</html>

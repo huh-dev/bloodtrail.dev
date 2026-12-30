@@ -47,6 +47,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && node build-browser.js",
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
+    "test:browser": "npm run build && node test/browser/run.js",
     "demo": "npm run build && node examples/node/server.js",
     "prepack": "npm run check && npm test && npm run build"
   },
