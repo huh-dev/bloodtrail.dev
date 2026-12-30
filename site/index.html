@@ -205,29 +205,36 @@ export default function Visits() {
     </div>
   </section>
 
-  <section class="band" id="files" aria-labelledby="h-files">
+  <section class="band" id="your-dashboard" aria-labelledby="h-your-dashboard">
     <div class="rail">
-      <h2 id="h-files">inside your app</h2>
-      <p>a recorder, a player, a dashboard and one route on your own server.</p>
+      <h2 id="h-your-dashboard">Use your own dashboard</h2>
+      <p>already have one? put the replays in it. if not, ours is one component.</p>
+      <p><a class="go" href="docs/#in-your-own-dashboard">build it in</a></p>
     </div>
     <div>
-      <div class="flow">
-        <p>your pages<span>the recorder</span></p><i></i>
-        <p>your server<span>one route</span></p><i></i>
-        <div><p>files<span>in a folder</span></p><p>Postgres<span>two tables</span></p></div>
-      </div>
-      <dl class="facts">
-        <dt>works with</dt><dd>React and Next.js, or any web app with a JavaScript server</dd>
-        <dt>who can watch</dt><dd>whoever your own sign-in says</dd>
-        <dt>a visit</dt><dd>one browser tab, until 30 minutes without activity</dd>
-        <dt>kept for</dt><dd>14 days, or as long as you choose</dd>
-        <dt>never kept</dt><dd>cookies and IP addresses</dd>
-        <dt>limits</dt><dd>20 MB a visit and 500 visits, unless you change it</dd>
-      </dl>
+      <p class="hint">on a customer's page, a support ticket, anywhere. <b>the list is yours, the player is ours.</b></p>
+      <figure class="sample"><figcaption>in your dashboard</figcaption><pre tabindex="0"><code>import { ReplayPlayer } from 'bloodtrail/react';
+
+<i>// the visits of this customer, listed your way</i>
+const visits = await trail.visits({ user: customer.id });
+
+<i>// and the one you picked</i>
+&lt;ReplayPlayer visit={visitId} style={{ height: 600 }} /&gt;</code></pre></figure>
+      <figure class="sample"><figcaption>or all of ours</figcaption><pre tabindex="0"><code>import { ReplayDashboard } from 'bloodtrail/react';
+
+&lt;ReplayDashboard style={{ height: '100dvh' }} /&gt;</code></pre></figure>
     </div>
   </section>
 </main>
 
-<footer>bloodtrail is open source (MIT). replays use <a href="https://github.com/rrweb-io/rrweb">rrweb</a> (MIT).</footer>
+<footer>
+  <div class="ways">
+    <nav aria-label="More pages"><a href="docs/">docs</a><a href="privacy/">privacy</a><a href="about/">about</a><a href="https://github.com/huh-dev/bloodtrail.dev" target="_blank" rel="noopener">github</a></nav>
+    <p>open source under MIT. we wrote the recorder, and <a href="https://github.com/rrweb-io/rrweb" target="_blank" rel="noopener">rrweb</a> draws the replays.</p>
+  </div>
+  <!-- Drawn by bleed.js. -->
+  <div class="bleed" id="bleed" aria-hidden="true"><div class="pic"><canvas></canvas></div></div>
+</footer>
+<p class="said" id="said" role="status"></p>
 </body>
 </html>
