@@ -55,58 +55,135 @@ export const PLAYER = `.app { padding: var(--inset, 16px); }
 .stage { position: relative; flex: 1; min-height: 200px; }
 .stage .hint { position: absolute; max-width: 60ch; padding: 14px; color: var(--ink-2); text-wrap: pretty; }
 .stage .hint:empty { display: none; }
-.wait { width: min(100%, 860px); height: min(100%, 520px); border-radius: 4px; background: var(--box); animation: wait 1.2s ease-in-out infinite alternate; }
-@keyframes wait { to { opacity: .45; } }
-.frame { position: absolute; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--box); }
-.address { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 34px; padding: 0 12px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+.wait { width: 100%; height: 100%; border-radius: var(--round, 0); background: var(--lift); animation: wait 1.2s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: .4; } }
+/* The frame fills its room whatever window was recorded, and the page lies in the middle of it. */
+.frame { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--round, 0); background: var(--box); }
+.paper { position: relative; flex: none; margin: auto; overflow: hidden; }
+.address { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 36px; padding: 0 14px; white-space: nowrap; }
 .address span { overflow: hidden; text-overflow: ellipsis; }
-.address span + span { flex: none; max-width: 50%; color: var(--ink-2); }
+.address span + span { flex-shrink: 1000; color: var(--ink-2); }
 .screen { transform-origin: 0 0; }
 .screen iframe { display: block; border: 0; background: #fff; }
-.replayer-mouse::after { background: var(--red) !important; }
-.broke { position: absolute; right: 12px; bottom: 12px; padding: 6px 12px; border-radius: 4px; background: var(--red); color: #fff; }
-
-.skipped { position: absolute; bottom: 12px; left: 12px; padding: 6px 12px; border: 1px solid var(--line-lit); border-radius: 4px; background: var(--ground); white-space: nowrap; pointer-events: none; }
+.replayer-wrapper { position: relative; }
+.replayer-mouse { display: none; }
+/* Drawn over the page and not scaled with it, so the pointer is as easy to see in a small player. */
+.over { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.over > * { position: absolute; top: 0; left: 0; }
+.pointer { width: 26px; height: 26px; margin: -1px 0 0 -2px; fill: var(--red); stroke: #fff; stroke-width: 1.5; }
+.ripple, .finger { width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 3px solid var(--red); border-radius: 50%; transform-origin: 50% 50%; }
+.finger { background: color-mix(in srgb, var(--red), transparent 65%); }
+.field { outline: 2px solid var(--red); outline-offset: 2px; }
+.field > * { position: absolute; top: 0; left: 0; }
+#caret { width: 2px; background: var(--red); }
+#caret.blink { animation: caret 1s step-end infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+#typing { padding: 1px .8ch; background: var(--ground); white-space: nowrap; }
+/* Over the last page that was seen, which is not what was there. */
+.unseen { position: absolute; inset: 0; display: grid; place-items: center; background: var(--box); color: var(--ink-2); }
+.broke { position: absolute; right: 14px; bottom: 14px; }
+.hit { position: absolute; inset: 0; border: 4px solid var(--stamp); opacity: 0; pointer-events: none; }
+.broke:not([hidden]) + .hit { animation: hit 1.1s ease-out; }
+@keyframes hit { from { opacity: 1; } }
+.skipped { position: absolute; bottom: 14px; left: 14px; padding: 1px .8ch; background: var(--ground); white-space: nowrap; pointer-events: none; }
 .skipped:empty { opacity: 0; }
 
-.deck { flex: none; padding: 14px 20px 16px; border-top: 1px solid var(--line); background: var(--box); }
-.said { max-height: 70px; margin-bottom: 12px; overflow-y: auto; overflow-wrap: anywhere; }
-.controls { display: flex; align-items: center; gap: 12px; }
-.now { flex: 1; min-width: 0; padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; line-height: 1.35; }
-.now small { margin-left: 14px; color: var(--ink-2); font-size: 15px; }
-.clock { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-#speed { min-width: 52px; }
+/* As high for every visit, so nothing moves on the way from one to the next. */
+.deck { position: relative; flex: none; padding-top: 12px; }
+.blank { visibility: hidden; }
+.said { flex: 1; min-width: 0; margin: 0 8px; overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.full { position: absolute; z-index: 5; bottom: calc(100% + 8px); left: 0; display: grid; gap: 6px; width: max-content; max-width: min(60ch, 100%); max-height: 260px; padding: 12px 14px; overflow: hidden; border-radius: var(--round, 0); background: var(--ground); color: var(--ink); box-shadow: 0 6px 24px rgb(0 0 0 / .35); line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }
+.full small { color: var(--ink-2); font-size: inherit; }
+/* Why it broke. As high as the replay above it leaves room for, so it never covers the controls. */
+.card { position: absolute; z-index: 6; bottom: calc(100% + 8px); left: 0; width: min(500px, 100%); max-height: min(400px, var(--high, 400px)); padding: 8px 16px 14px; overflow: auto; overscroll-behavior: contain; border-radius: var(--round, 0); background: var(--ground); color: var(--ink); box-shadow: 0 6px 24px rgb(0 0 0 / .45); line-height: 1.5; animation: up .18s var(--ease); }
+.card.right { left: auto; right: 0; }
+.card:focus { outline: none; }
+@keyframes up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade { from { opacity: 0; } }
+.card .top { display: flex; align-items: center; gap: 6px; margin-right: -10px; }
+.card .top h3 { flex: 1; min-width: 0; color: var(--ink-2); }
+.why { display: grid; gap: 10px; }
+.why p { overflow-wrap: anywhere; }
+.why .req { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 1.2ch; }
+.why .link { justify-self: start; }
+.calls { display: grid; gap: 1px; }
+.calls li { display: grid; grid-template-columns: minmax(0, 15ch) minmax(0, 1fr); gap: 0 2ch; color: var(--ink-2); overflow-wrap: anywhere; }
+.calls .top-one { color: var(--ink); }
+.calls .theirs { color: var(--ink-3); }
+.calls .src { grid-column: 1 / -1; margin: 4px 0 6px; padding: 5px 10px; border-radius: 4px; white-space: pre-wrap; }
+/* Stays at the foot of the card, however long the stack is. */
+.foot { position: sticky; bottom: -14px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 2ch; margin: 6px -16px -14px; padding: 8px 16px 14px; background: var(--ground); }
+.foot .btn { min-width: 29ch; background: var(--ink); color: var(--ground); font-weight: 700; }
+.foot .btn:hover { background: color-mix(in srgb, var(--ink), var(--ground) 14%); }
+.foot p, .foot textarea { width: 100%; }
+.foot textarea { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line-lit); border-radius: 4px; background: var(--box); color: var(--ink); font: inherit; resize: none; }
+.src mark { background: none; color: var(--red-text); text-decoration: underline wavy 1px; text-underline-offset: 4px; }
+.controls { display: flex; align-items: center; gap: 6px; }
+/* The row below shows it. This is read out. */
+.now { position: absolute; clip-path: inset(50%); }
+.clock { margin: 0 8px; color: var(--ink-2); white-space: nowrap; }
+#speed { min-width: 50px; }
+/* What the dashboard adds. */
+.tool { display: flex; gap: 6px; }
 
-.lanes { position: relative; height: 72px; margin-top: 14px; }
-#pages span { position: absolute; top: 0; height: 30px; padding: 0 10px; overflow: hidden; border-left: 2px solid var(--box); background: var(--page); font-size: 13px; line-height: 30px; text-overflow: ellipsis; white-space: nowrap; transition: background .15s; }
-#pages span.on { background: var(--page-lit); }
-#pages span.tight { padding: 0; }
-#marks i { position: absolute; top: 47px; width: 3px; height: 14px; margin-left: -1.5px; background: var(--ink-2); }
-#marks .fill, #marks .submit { background: #7d7770; }
-#marks .error, #marks .rage, #marks .report { z-index: 1; top: 42px; width: 12px; height: 24px; margin-left: -6px; border: 1px solid var(--box); border-radius: 4px; }
-#marks .error { background: var(--red); }
-#marks .rage { background: var(--amber); }
-#marks .report { background: var(--ink); }
-/* The whole timeline is one slider. Its thumb is the line that shows where the replay is. */
-#seek { position: absolute; z-index: 2; inset: 0 -7px; width: calc(100% + 14px); height: 100%; margin: 0; background: none; cursor: pointer; appearance: none; touch-action: pan-y; }
-#seek::-webkit-slider-runnable-track { height: 100%; }
-#seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 72px; border: 0; border-radius: 0; background: radial-gradient(circle at 7px 6px, var(--ink) 5.500px, transparent 6px), linear-gradient(var(--ink), var(--ink)) center / 2px 100% no-repeat; }
-#seek::-moz-range-thumb { width: 14px; height: 72px; border: 0; border-radius: 0; background: radial-gradient(circle at 7px 6px, var(--ink) 5.500px, transparent 6px), linear-gradient(var(--ink), var(--ink)) center / 2px 100% no-repeat; }
-.tip { position: absolute; z-index: 3; bottom: calc(100% + 6px); max-width: 420px; padding: 5px 10px; overflow: hidden; border: 1px solid var(--line-lit); border-radius: 4px; background: var(--ground); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.trail { position: relative; margin-top: 8px; }
+.trail::before, .trail::after { content: ""; position: absolute; z-index: 4; top: 0; bottom: 0; width: 56px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.trail::before { left: 0; background: linear-gradient(90deg, var(--ground), transparent); }
+.trail::after { right: 0; background: linear-gradient(-90deg, var(--ground), transparent); }
+.more-before::before, .more-after::after { opacity: 1; }
+/* For the keyboard and screen readers. The knob shows where it is. */
+#seek { position: absolute; top: 18px; left: 0; width: 100%; height: 40px; opacity: 0; pointer-events: none; }
+#seek:focus-visible ~ .stops .knob { outline: 2px solid var(--ink); outline-offset: 5px; }
+.stops { overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.stops::-webkit-scrollbar { display: none; }
+.sliding, .sliding * { cursor: grabbing !important; }
+.film { position: relative; min-width: 100%; min-height: calc(5.8em + 74px); }
+.film ol { display: flex; }
+.film li { position: relative; flex: none; }
+.line { position: absolute; top: 37px; left: 18px; right: 0; height: 2px; background: var(--line-lit); }
+.line.red { background: var(--red); transform: scaleX(0); transform-origin: 0 0; }
+.rail { position: absolute; z-index: 2; top: 18px; left: 0; right: 0; height: 40px; cursor: pointer; touch-action: pan-y; }
+.knob { position: absolute; z-index: 3; top: 30px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--ground); pointer-events: none; }
+.knob::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; transition: transform .15s var(--ease); }
+.rail:hover + .knob::before, .held .knob::before { transform: scale(1.3); }
+.stop { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 62px 14px 4px 9px; border: 0; background: none; color: var(--ink-2); text-align: left; line-height: 1.45; cursor: inherit; transition: color .15s; }
+.stop:focus-visible { outline-offset: -2px; }
+.stop > * { position: absolute; }
+.stop time, .lull { top: 0; color: var(--ink-3); transition: color .15s; }
+.lull { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.bead { top: 24px; left: 4px; display: grid; place-items: center; width: 28px; height: 28px; background: var(--ground); }
+.bead .ic { color: var(--dot); transition: color .2s; }
+.tick { top: 32px; width: 4px; height: 12px; margin-left: -2px; background: var(--dot); opacity: .45; transition: opacity .15s; }
+.tick.broke { background: var(--stamp); }
+.tick.rage { background: var(--tan); }
+.tick.past { opacity: 1; }
+/* Not wider than what shows of it on a phone. */
+.stop .text { position: static; display: grid; max-width: max(163px, 100cqi - 150px); justify-items: start; gap: 2px; height: calc(5.8em + 8px); align-content: start; overflow: hidden; }
+.words, .stop small { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.stop small { color: var(--ink-2); font-size: inherit; -webkit-line-clamp: 1; }
+.stop.has { cursor: pointer; }
+.stop.has small { text-decoration: underline; text-decoration-color: var(--line-lit); text-underline-offset: 3px; }
+.stop.has:hover small { text-decoration-color: currentColor; }
+.stop:hover, .stop.on, .stop.on time { color: var(--ink); }
+.stop.missed .bead .ic { opacity: .45; }
+.stop.past .ic { color: var(--red); }
+.stop.past.raged .ic { color: var(--tan); }
 
 @container (max-width: 760px) {
-  .stage { margin: 12px 16px; }
-  .deck { padding: 12px 16px; }
-  .controls { flex-wrap: wrap; gap: 8px; }
-  .now { order: 1; flex: 1 0 100%; display: -webkit-box; padding: 0; white-space: normal; font-size: 16px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .now small { font-size: 13px; }
-  .clock { margin-left: auto; font-size: 13px; }
+  .controls { flex-wrap: wrap; }
   #show { order: 1; }
+  /* No room for it. The step says it too. */
+  .said { visibility: hidden; }
+  .calls li { grid-template-columns: minmax(0, 1fr); margin-bottom: 4px; }
+  .why .link, .foot .link { min-height: 44px; }
+  .foot .btn { width: 100%; }
 }
 /* Movement goes. Colour changes stay. */
 @media (prefers-reduced-motion: reduce) {
   .wait { animation: none; }
-  .screen .replayer-mouse, .screen .replayer-mouse::after { transition-duration: .01ms !important; animation: none !important; }
+  .card { animation: fade .15s; }
+  #caret.blink { animation: none; }
+  .knob::before { transition: none; }
 }`;
 
 export const DASHBOARD = `.top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
