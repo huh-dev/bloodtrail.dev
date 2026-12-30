@@ -125,7 +125,8 @@ async function long() {
   const after = await visit.read('changes after them');
   await wait(4500);
   const events = visit.events(), text = visit.bodies().join('\n');
-  check(events[1]?.type === PICTURE && text.length < 1e6, 'what is too old is let go, and a new picture takes its place', '  ' + text.length + ' ' + events.slice(0, 4).map(e => e.type));
+  // Of 4.8 MB, the last picture and what may come after it (HEAVY / 2). How much that is depends on when the browser was idle.
+  check(events[1]?.type === PICTURE && text.length < 2.5e6, 'what is too old is let go, and a new picture takes its place', '  ' + text.length + ' ' + events.slice(0, 4).map(e => e.type));
   check(events.filter(e => e.type === 11 && e.data.rules).flatMap(e => e.data.rules).length === 2, 'after new pictures every change is still told once', '  ' + JSON.stringify(events.filter(e => e.type === 11 && e.data.rules).map(e => e.data.rules)));
   check(!/\*{10}/.test(JSON.stringify(events[1].data.page).match(/"id":"pass"[^\]]*?\}/)?.[0] ?? '*'.repeat(10)), 'a picture taken halfway through a password does not say how long it is');
   clean(visit, 'a new picture');
