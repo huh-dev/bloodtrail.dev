@@ -14,6 +14,8 @@ export interface DashboardOptions {
   visit?: string | null;
   /** Called when another visit opens, or none is open any more, for example to keep it in the address. */
   onVisitChange?: (id: string | null) => void;
+  /** Where the back button leads, such as `/admin`. Without it there is none. */
+  back?: string;
   theme?: Theme;
 }
 
@@ -39,6 +41,7 @@ const RAIL = `<nav class="rail" id="rail" aria-label="Visits" hidden>
   </nav>`;
 
 const HTML = `<aside class="side">
+  <a class="btn quiet leave" id="leave" aria-label="Back to the app" hidden>${icon('left')}<b>back</b></a>
   <div class="logo" role="img" aria-label="bloodtrail">${LOGO}</div>
   <nav class="nav" id="nav" aria-label="Dashboard"><i class="here" id="here" hidden></i>${PAGES.map(p => `<button data-page="${p}">${icon(p)}<b>${p}</b>${p === 'replays' ? '<span class="count" id="count" hidden></span>' : ''}</button>`).join('')}</nav>
 </aside>
@@ -90,6 +93,8 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   const base = baseOf(options.endpoint), mine = kept(), still = matchMedia('(prefers-reduced-motion: reduce)');
   let appTheme = options.theme ?? 'auto';
   const view = open(host, [BASE, DASHBOARD], HTML, mine.theme ?? appTheme), { $, root, signal } = view, app = $('main').parentElement!;
+
+  if (options.back) { $<HTMLAnchorElement>('leave').href = options.back; $('leave').hidden = false; }
 
   // What the player gets for the visit it plays: the trash, or the ways out of it.
   const tool = make('span', 'tool'), toss = make('button', 'btn quiet icon'), restore = make('button', 'btn', 'restore'), forever = make('button', 'btn', 'delete for good');

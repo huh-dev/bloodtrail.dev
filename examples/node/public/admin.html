@@ -13,6 +13,7 @@
 import { mountDashboard } from '/bloodtrail/player.js';
 // The open visit is kept in the address, so it can be shared.
 mountDashboard(document.getElementById('visits'), {
+  back: '/',
   visit: location.hash.slice(1),
   onVisitChange: id => history.replaceState(null, '', id ? '#' + id : location.pathname),
 });

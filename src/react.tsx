@@ -56,18 +56,20 @@ export interface ReplayDashboardProps extends Placed {
   visit?: string | null;
   /** Called when another visit opens, or none is open any more, for example to keep it in the address. */
   onVisitChange?: (id: string | null) => void;
+  /** Where the back button leads, such as `/admin`. Without it there is none. */
+  back?: string;
 }
 
 /** Every visit, with a player. It fills its height, and is at least 480px high. */
-export function ReplayDashboard({ visit = null, onVisitChange, endpoint, theme = 'auto', className, style }: ReplayDashboardProps) {
+export function ReplayDashboard({ visit = null, onVisitChange, back, endpoint, theme = 'auto', className, style }: ReplayDashboardProps) {
   const host = useRef<HTMLDivElement>(null), dashboard = useRef<Dashboard>(null);
   const latest = useRef({ visit, onVisitChange });
   latest.current = { visit, onVisitChange };
   useEffect(() => {
-    const mounted = dashboard.current = mountDashboard(host.current!, { endpoint, visit: latest.current.visit, onVisitChange: id => latest.current.onVisitChange?.(id) });
+    const mounted = dashboard.current = mountDashboard(host.current!, { endpoint, back, visit: latest.current.visit, onVisitChange: id => latest.current.onVisitChange?.(id) });
     return () => { mounted.destroy(); dashboard.current = null; };
-  }, [endpoint]);
+  }, [endpoint, back]);
   useEffect(() => { if (visit) dashboard.current?.open(visit); }, [visit]);
-  useEffect(() => dashboard.current?.setTheme(theme), [theme, endpoint]);
+  useEffect(() => dashboard.current?.setTheme(theme), [theme, endpoint, back]);
   return <div ref={host} className={className} style={style} />;
 }

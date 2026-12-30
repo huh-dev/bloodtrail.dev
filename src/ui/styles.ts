@@ -205,6 +205,14 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 
 /* The rail of pages. */
 .side { flex: none; width: 92px; display: flex; flex-direction: column; padding: 0 8px; }
+/* Out of the dashboard, to the app around it. */
+.leave { gap: 5px; margin-top: 13px; padding: 4px 0; font: 500 14px/1.3 var(--head); text-decoration: none; }
+.leave:hover { background: none; }
+.leave:focus-visible { outline-offset: -2px; }
+.leave b { font-weight: inherit; }
+.leave .ic { width: 14px; height: 14px; transition: transform .25s var(--ease); }
+.leave:hover .ic { transform: translateX(-3px); }
+.leave:not([hidden]) + .logo { margin-top: 13px; }
 .logo { display: flex; justify-content: center; height: 38px; margin: 22px 0 18px; fill: var(--red); filter: url(#plate); }
 .logo .mark { width: 26px; height: 38px; }
 .logo .word { display: none; }
@@ -381,7 +389,10 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
 @container (max-width: 760px) {
   .app { flex-direction: column; }
   .side { width: auto; flex-direction: row; align-items: center; gap: 12px; padding: 4px 12px; }
-  .logo { margin: 0; }
+  .logo, .leave:not([hidden]) + .logo { margin: 0; }
+  .leave { width: 44px; margin: 0 -8px 0 -12px; }
+  .leave b { display: none; }
+  .leave .ic { width: 20px; height: 20px; }
   .nav { flex-direction: row; justify-content: space-between; gap: 0; }
   .nav button { gap: 0; min-width: 48px; height: 56px; padding: 0 2px; font-size: 13px; }
   .nav [data-page=settings] { margin: 0; }
@@ -420,6 +431,6 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
 /* Movement goes. Colour changes stay. */
 @media (prefers-reduced-motion: reduce) {
   .sk { animation: none; }
-  .nav .run, .here, .glide, .day i, .line .go, .seg button::after { transition: none; }
-  .line:hover .go { transform: none; }
+  .nav .run, .here, .glide, .day i, .line .go, .leave .ic, .seg button::after { transition: none; }
+  .line:hover .go, .leave:hover .ic { transform: none; }
 }`;

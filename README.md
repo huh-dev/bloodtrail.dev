@@ -149,6 +149,8 @@ You can record all of one page and only the moments of another: `record={pathnam
 
 The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits hit a problem and on which days, the problems themselves and the latest replays. From there you go to every replay, or to all visits with the same problem. A visit you delete goes to the trash, where you can restore it or delete it for good.
 
+If the dashboard has a page to itself, `back="/admin"` puts a button in it that leads back to your app.
+
 To play a single visit anywhere, such as on a support ticket:
 
 ```tsx
