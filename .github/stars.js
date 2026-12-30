@@ -16,7 +16,6 @@ const label = `Star bloodtrail on GitHub, ${short} ${stars === 1 ? 'star' : 'sta
 const site = fileURLToPath(new URL('../site/', import.meta.url));
 for (const page of globSync('**/*.html', { cwd: site })) {
   const text = readFileSync(site + page, 'utf8');
-  if (text.includes('http-equiv="refresh"')) continue; // An old address.
   const tag = /(<a class="tag"[^>]* aria-label=")[^"]*(">.*?<span>)[^<]*(<\/span><\/a>)/;
   if (!tag.test(text)) throw new Error(`${page} has no tag with a number`);
   const now = text.replace(tag, (_, start, middle, end) => start + label + middle + short + end);

@@ -33,7 +33,6 @@ test('the line beside the docs has every chapter and part, in order', () => {
 
 test('every page has the same number of stars in its header', () => {
   const tags = globSync('**/*.html', { cwd: site }).map(page => readFileSync(join(site, page), 'utf8'))
-    .filter(text => !text.includes('http-equiv="refresh"')) // An old address.
     .map(text => /<a class="tag"[^>]* aria-label="[^"]*, ([\d.]+k?) stars? so far">.*?<span>\1<\/span><\/a>/.exec(text)?.[1]);
   assert.ok(tags[0]);
   assert.deepEqual([...new Set(tags)], [tags[0]]);
@@ -61,7 +60,6 @@ test('the picture at the top and the name at the foot show the same visit', () =
 test('every page has what the fade between the pages needs in its head', () => {
   for (const page of globSync('**/*.html', { cwd: site })) {
     const text = readFileSync(join(site, page), 'utf8');
-    if (text.includes('http-equiv="refresh"')) continue; // An old address.
     assert.match(text, /<style>@view-transition \{ navigation: auto; \}<\/style>\n<link rel="expect" href="#main" blocking="render">/, page);
   }
 });
