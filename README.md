@@ -9,7 +9,7 @@
 
 </div>
 
-Something breaks for a visitor, and all you have is an error message. bloodtrail shows you the clicks that led to it. It is a package, not a service: your app gets a recorder, a replay player, a dashboard and one server route. Recordings go to your own storage and nowhere else.
+Something breaks for a visitor, and all you have is an error message. bloodtrail shows you the clicks that led to it. It is a package, not a service: your app gets a recorder, a replay player and one server route. Watch in the dashboard that comes with it, or [build the replays into your own](#in-your-own-dashboard). Recordings go to your own storage and nowhere else.
 
 ## Quick start
 
@@ -22,14 +22,19 @@ npm install bloodtrail
 **1. Add the server route.** `authorize` decides who may watch, so check your own session there.
 
 ```ts
-// app/api/bloodtrail/[...path]/route.ts
+// lib/bloodtrail.ts
 import { createBloodtrail, fileStorage } from 'bloodtrail/server';
 import { getSession } from '@/lib/session'; // yours
 
-const trail = createBloodtrail({
+export const trail = createBloodtrail({
   storage: fileStorage('data'),
   authorize: async () => (await getSession())?.role === 'admin',
 });
+```
+
+```ts
+// app/api/bloodtrail/[...path]/route.ts
+import { trail } from '@/lib/bloodtrail';
 
 export const GET = trail.handler;
 export const POST = trail.handler;
@@ -49,7 +54,7 @@ import { BloodtrailRecorder } from 'bloodtrail/react';
 <BloodtrailRecorder user={session?.userId ?? null} />
 ```
 
-**3. Add the dashboard** to an admin page:
+**3. Choose where to watch.** The dashboard is optional. If you have none of your own, put ours on an admin page:
 
 ```tsx
 import { ReplayDashboard } from 'bloodtrail/react';
@@ -57,9 +62,11 @@ import { ReplayDashboard } from 'bloodtrail/react';
 <ReplayDashboard style={{ height: '100dvh' }} />
 ```
 
-Open your app in one tab and click around. The visit is in the dashboard a few seconds later. If it is not, see [what to check](https://bloodtrail.dev/docs/#if-no-visits-show-up).
+If you already have a dashboard, leave ours out and put the player [in your own](#in-your-own-dashboard).
 
-There is a complete app in [`examples/next`](examples/next).
+Open your app in one tab and click around. The visit is there a few seconds later. If it is not, see [what to check](https://bloodtrail.dev/docs/#if-no-visits-show-up).
+
+There is a complete app in [`examples/next`](examples/next), with both.
 
 ## How it works
 
@@ -151,6 +158,40 @@ import { ReplayPlayer } from 'bloodtrail/react';
 ```
 
 Without React, use `mountPlayer` from `bloodtrail/player`.
+
+### In your own dashboard
+
+You do not need ours. `trail.visits()` gives you the visits to list the way you like, and `<ReplayPlayer>` plays the one that is picked, with its controls, the steps and why it broke. This is a customer's page in Next.js:
+
+```tsx
+// app/admin/customers/[id]/page.tsx
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ReplayPlayer } from 'bloodtrail/react';
+import { trail } from '@/lib/bloodtrail';
+import { getSession } from '@/lib/session'; // yours
+
+export default async function Customer({ params, searchParams }) {
+  if ((await getSession())?.role !== 'admin') notFound();
+  const { id } = await params, { visit } = await searchParams;
+  const visits = (await trail.visits({ user: id })).filter(v => !v.trashed);
+
+  return (
+    <>
+      {visits.map(v => (
+        <Link key={v.id} href={`?visit=${v.id}`}>
+          {new Date(v.first).toLocaleString()} {v.errors > 0 && 'Something broke'}
+        </Link>
+      ))}
+      {visit && <ReplayPlayer visit={visit} style={{ height: 600 }} />}
+    </>
+  );
+}
+```
+
+`trail.visits` does not call `authorize`, so check who is asking first, as above. `user` is what you gave the recorder. Without it you get every visit. The player still fetches from the server route, so keep that.
+
+Each visit says when it was, how many `pages`, `clicks`, `errors` and `rages` it had, and what the visitor wrote in `report`. To delete one, call `trail.remove(id)`. The [docs](https://bloodtrail.dev/docs/#in-your-own-dashboard) show it for other servers and without React.
 
 Both work from the keyboard: space plays and pauses, the arrow keys move through the replay and the list of visits, and `?` in the dashboard shows the rest.
 

@@ -21,8 +21,14 @@ button:active { background: #d2e4d8; }
 .main:hover { background: #0f4a2e; }
 :focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
 .end { display: flex; justify-content: flex-end; margin: 24px 0 48px; }
+.visits { margin: 0 0 32px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.visits li { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 24px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.visits a { color: var(--green); }
+.visits a[aria-current] { font-weight: 700; }
+/* The player in the look of the shop. */
+.replay { --bloodtrail-accent: #17633f; --bloodtrail-font: system-ui, sans-serif; margin-bottom: 48px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 form { display: grid; gap: 20px; max-width: 440px; margin-bottom: 48px; }
 label { display: grid; gap: 6px; font-weight: 600; }
 input { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid #849488; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
-@media (max-width: 560px) { .goods li { grid-template-columns: 1fr auto; } }
+@media (max-width: 560px) { .goods li { grid-template-columns: 1fr auto; } .visits li { grid-template-columns: auto 1fr; } .visits a { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
