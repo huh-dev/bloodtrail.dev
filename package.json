@@ -4,6 +4,7 @@
   "description": "Session replay for your own app: a recorder, a player, a dashboard and a small server handler. Recordings stay in your storage.",
   "license": "MIT",
   "homepage": "https://bloodtrail.dev",
+  "repository": "github:huh-dev/bloodtrail.dev",
   "keywords": [
     "session-replay",
     "session-recording",
