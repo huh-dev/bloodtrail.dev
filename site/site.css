@@ -263,6 +263,11 @@ footer { padding: 88px var(--gutter) 32px; color: var(--ink-2); }
 .ways nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-1); text-decoration: none; }
 .ways nav a:hover { color: var(--red-text); }
 .ways p a { color: var(--ink-1); }
+.maker, .maker a { display: flex; align-items: center; gap: 8px; }
+.maker a { min-height: 44px; text-decoration: none; }
+.maker img { border-radius: 50%; }
+.maker span { text-decoration: underline var(--line-lit); text-underline-offset: .28em; }
+.maker a:hover span { text-decoration-color: var(--red); }
 .bleed { margin-top: 40px; color: var(--ink); }
 .bleed .pic { aspect-ratio: 1 / .305; }
 
