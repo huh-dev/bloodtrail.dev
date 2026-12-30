@@ -111,15 +111,30 @@ Without a bundler, serve the folder `node_modules/bloodtrail/dist/browser` and i
 
 | | |
 | --- | --- |
-| `start({ endpoint, user, ask })` | Starts recording, or carries on with this tab's visit |
+| `start({ endpoint, user, ask, record })` | Starts recording, or carries on with this tab's visit |
 | `stop()` | Stops, and forgets the visit in this tab |
 | `identify(user)` | Says who it is once you know, or `null` when they sign out. Someone else starts a new visit |
+| `moment(name)` | Names something that happened, such as a declined payment. It is a step of the visit, and a [moment](#all-of-it-or-only-the-moments) to record |
 | `report()` | Opens "Did something go wrong?" from a button of your own |
 | `currentVisit()` | The id of the visit, to keep with a support ticket or an error report |
 
 `<BloodtrailRecorder>` takes the same options as `start`, and `enabled`.
 
 `user` is sent by the browser. Use it to find visits, not as proof of who someone was.
+
+### All of it, or only the moments
+
+A visit is recorded from start to end. If you only want what led to a problem, record the moments:
+
+```tsx
+<BloodtrailRecorder record="moments" />
+```
+
+A moment is an error, a request that failed on your server, a rage click, a message from the visitor, or your own `moment('Payment declined')`. You get the 30 seconds before it and the 10 after it. To change that, give the seconds: `record={{ before: 60, after: 15 }}`.
+
+Until there is a moment, the page and what happens on it stay in the visitor's browser, and what is too old is thrown away. Only the steps are sent, such as pages and clicks, so the dashboard still counts every visit. A visit without a moment has its steps and no replay, and `visit.replay` says `'none'`.
+
+You can record all of one page and only the moments of another: `record={pathname === '/checkout' ? 'all' : 'moments'}`.
 
 **Consent.** Nothing is recorded until you call `start()` or `enabled` is true. If you need consent, wait for it: `<BloodtrailRecorder enabled={hasConsent} />`.
 
@@ -159,8 +174,9 @@ They live in a shadow root, so your styles and theirs do not mix. Recorded pages
 - Of a request, only one that failed is noted: its method, address, status and how long it took. What was sent or answered, and the headers, are never read.
 - What is in a page but not shown on it is not sent: hidden fields, `<meta>` tags, the title, scripts and `onclick` handlers. They often carry tokens too.
 - **Text on the page is recorded unless you mark it.** `data-trail-mask` hides the text in an element, also in `title`, `alt` and the like, and `data-trail-block` leaves the element out. A page that repeats what someone types, such as a preview or a code editor that draws its own text, has it as text on the page, so mark that too.
+- With [`record="moments"`](#all-of-it-or-only-the-moments), the page itself is only sent when something goes wrong.
 - Browsers that send Global Privacy Control are not recorded.
-- No cookies are set, and no IP addresses are stored. An id for the visit is kept in the tab's `sessionStorage`.
+- No cookies are set, and no IP addresses are stored. An id for the visit is kept in the tab's `sessionStorage`, with what has not been sent yet.
 
 You still have to tell your visitors, and in many places ask them. That part is yours.
 
@@ -175,7 +191,7 @@ You still have to tell your visitors, and in many places ask them. That part is 
 | `path` | `/api/bloodtrail` | Where the handler is mounted. Set the same `endpoint` in the browser |
 | `origins` | none | Other sites that may send recordings |
 | `keepDays` | 14 | Older visits are deleted, also from the trash |
-| `maxVisits` | 500 | No more than this are kept. The latest half always stays; of the older ones, those without a problem go first |
+| `maxVisits` | 500 | No more than this are kept. The latest half always stays; of the older ones, those without a problem or a moment of your own go first |
 | `maxVisitBytes` | 20 MB | A longer visit stops being recorded |
 | `sourceMap(script)` | none | Finds the source map of a script, so errors show [your own code](#source-maps) |
 

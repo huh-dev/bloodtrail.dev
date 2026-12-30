@@ -7,7 +7,15 @@
 import { isBreak } from './broke.ts';
 import type { Step, StepKind } from './types.ts';
 import { watch, type Watch, type Watched } from './watch.ts';
-import { PICTURE } from './wire.ts';
+import { PICTURE, REST } from './wire.ts';
+
+/** The seconds that are recorded around a moment. */
+export interface Moments {
+  /** What led to it. Default 30. */
+  before?: number;
+  /** What came of it. Default 10. */
+  after?: number;
+}
 
 export interface RecorderOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
@@ -19,14 +27,25 @@ export interface RecorderOptions {
   user?: string | null;
   /** Ask the visitor what happened when something breaks, once a visit. Default true. */
   ask?: boolean;
+  /**
+   * How much of a visit can be replayed: `'all'` of it, or only the `'moments'` around a problem or a `moment()` of
+   * your own. The steps of a visit are always sent. Default `'all'`.
+   */
+  record?: 'all' | 'moments' | Moments;
 }
 
 /** `seen` is when the visitor last did something. What the page does by itself is not activity. */
 interface Session { id: string; seen: number; user: string; asked: boolean }
 /** `open` while a page is using it. A copied tab comes with a copy of this, and is a visit of its own. */
-interface Saved extends Session { done?: boolean; outbox?: string[]; open?: boolean }
+interface Saved extends Session { done?: boolean; outbox?: string[]; open?: boolean; until?: number; held?: Stretch[] }
+/** The page and what happened on it from there, not sent yet: each event with its time, and what kind it is. `base` is the size of the picture. */
+interface Stretch { at: number; lines: [at: number, line: string, kind: number][]; base: number; size: number }
 
 const STORE = 'bloodtrail', IDLE = 30 * 60e3, EVERY = 4000, BEACON = 60000, HEAVY = 3e6;
+/** Until when events are sent if all of a visit is recorded, and how much may wait in the tab's storage for the next page. */
+const ALWAYS = 9e15, CARRY = 1e6;
+// rrweb's numbers for the start of a picture, and the kinds of events that only matter when they happen.
+const START = 4, PRESS = 1, MOVE = 2;
 const PRIVATE = '[data-trail-mask],[data-trail-block]';
 // Where three quick clicks select the text, or count up a number.
 const TEXTS = 'textarea,input:not([type=button],[type=submit],[type=reset],[type=image],[type=checkbox],[type=radio])';
@@ -43,11 +62,17 @@ let flying = 0;
 const parting = new Set<string>();
 // What the visitor last did, to tell a break they noticed from one in the background.
 let acted = -Infinity, askSoon: ReturnType<typeof setTimeout> | undefined;
-let asking: { host: HTMLElement; field: HTMLTextAreaElement; back: Element | null } | null = null;
+let asking: { host: HTMLElement; field: HTMLTextAreaElement; back: Element | null; at: number } | null = null;
+// Milliseconds around a moment, or null when all of it is recorded.
+let lead: { before: number; after: number } | null = null;
+// Events are sent until then. 0 is not now: they wait in `held`, and what is too old to matter is let go.
+let until = ALWAYS, held: Stretch[] = [], ending: ReturnType<typeof setTimeout> | undefined, renewing = false;
+/** How often each error has been a moment on this page. */
+const known = new Map<string, number>();
 
 const hex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 const load = (): Saved | null => { try { return JSON.parse(sessionStorage.getItem(STORE)!) as Saved | null; } catch { return null; } };
-const save = (more?: Partial<Saved>) => { try { sessionStorage.setItem(STORE, JSON.stringify({ ...visit, open: !closed, ...more })); return true; } catch { return false; /* full or blocked: the visit just ends with this page */ } };
+const save = (more?: Partial<Saved>) => { try { sessionStorage.setItem(STORE, JSON.stringify({ ...visit, open: !closed, until, ...more })); return true; } catch { return false; /* full or blocked: the visit just ends with this page */ } };
 
 // Addresses often carry tokens and emails after ? and #.
 const bare = (url: string) => { try { const u = new URL(url, document.baseURI); return u.origin === location.origin ? u.pathname : u.origin + u.pathname; } catch { return ''; } };
@@ -91,6 +116,13 @@ function step(kind: StepKind, text: string, more?: Pick<Step, 'status' | 'took' 
   if (!visit || done || idle()) return;
   const one = { at: Date.now(), kind, text: text.slice(0, kind === 'report' ? 500 : 300), ...more }, bad = isBreak(one);
   steps.push(one);
+  if (bad) {
+    // A page that keeps breaking would be recorded all the time.
+    const same = text.replace(/\d+/g, '#'), times = known.get(same) ?? 0;
+    if (times < 3 && !(times && until)) { known.set(same, times + 1); capture(one.at - (one.took ?? 0)); }
+  } else if (kind === 'rage' || kind === 'moment') capture(one.at);
+  // What went wrong was before they began to write.
+  else if (kind === 'report') capture(asking?.at ?? one.at);
   // What broke is sent at once, but a page that keeps breaking does not send a request for each. The server takes 2000 steps at a time.
   if (steps.length >= 1000 || (bad && Date.now() - rushed > 1000)) { rushed = Date.now(); void flush(); }
   return bad;
@@ -151,7 +183,7 @@ function ask(called: boolean): boolean {
   root.adoptedStyleSheets = [sheet];
   root.innerHTML = ASK_HTML;
   const form = root.querySelector('form')!, field = root.querySelector('textarea')!, status = root.getElementById('s')!, send = root.querySelector<HTMLButtonElement>('[type=submit]')!;
-  asking = { host, field, back: document.activeElement };
+  asking = { host, field, back: document.activeElement, at: Date.now() };
   root.querySelector('.close')!.addEventListener('click', hush);
   // Typing here must not set off the app's own shortcuts.
   for (const name of ['keydown', 'keyup', 'keypress'] as const) host.addEventListener(name, e => { e.stopPropagation(); if (name === 'keydown' && e.key === 'Escape' && !e.isComposing) hush(); });
@@ -208,7 +240,7 @@ function broke() {
 
 function pack() {
   if (!visit || (!steps.length && !events.length)) return;
-  const head = { visit: visit.id, key: page + '-' + ++batches, user: visit.user, browser: browser(), width: innerWidth, steps };
+  const head = { visit: visit.id, key: page + '-' + ++batches, user: visit.user, browser: browser(), width: innerWidth, steps, ...(lead && { partial: true }) };
   outbox.push([JSON.stringify(head), ...events].join('\n'));
   steps = []; events = []; size = 0;
   save();
@@ -262,9 +294,12 @@ function leave() {
   watching?.settle();
   pack();
   // Whatever is not confirmed is sent again from the next page. The server ignores repeats.
-  save({ outbox });
+  let room = CARRY, from = held.length;
+  while (from && (room -= held[from - 1]!.size) > 0) from--;
+  // The storage is the app's too, and can be full. Then only the lead-up is lost.
+  if (!save({ outbox, held: held.slice(from) })) save({ outbox });
   // Not compressed: there is no time to wait for it.
-  let room = BEACON - flying;
+  room = BEACON - flying;
   for (const [i, body] of outbox.entries()) {
     if (body.length > room || (i === 0 && flying)) continue;
     room -= body.length;
@@ -284,18 +319,108 @@ function end() {
 function halt() {
   watching?.stop(); watching = undefined;
   clearInterval(timer);
+  begun();
   steps = []; events = []; outbox = []; size = 0;
 }
 
 // Recording
 
-function keep(event: Watched) {
-  const line = JSON.stringify(event);
+function put(line: string) {
   // The server takes only so much at a time.
   if (events.length && size + line.length > HEAVY) pack();
   events.push(line);
   size += line.length;
-  if (event.type === PICTURE || size > HEAVY) queueMicrotask(flush);
+}
+
+function keep(event: Watched) {
+  const { type, timestamp: at } = event, line = JSON.stringify(event);
+  // What waits has to begin with a picture, so the end of a moment is where the next picture is.
+  if (type === START && until && at >= until) rest(at);
+  if (until) {
+    put(line);
+    if (type === PICTURE || size > HEAVY) queueMicrotask(flush);
+    return;
+  }
+  if (type === START) held.push({ at, lines: [], base: 0, size: 0 });
+  const last = held[held.length - 1];
+  if (!last) return;
+  const { source, type: did } = event.data as { source?: number; type?: number };
+  // A field that is in use stays so. Any other press is over at once.
+  last.lines.push([at, line, type !== 3 ? 0 : source === 2 ? (did === 5 || did === 6 ? 0 : PRESS) : source === 1 || source === 6 || source === 12 ? MOVE : 0]);
+  last.size += line.length;
+  if (type === PICTURE) last.base = last.size;
+  // Someone who writes to us writes about what was before that.
+  const from = (asking?.at ?? at) - lead!.before;
+  while (held[1] && (held[1].at <= from || held.reduce((n, h) => n + h.size, 0) > HEAVY)) held.shift();
+  // A new picture when the changes weigh more than the page itself, so a page that is still is not read again.
+  const grown = last.size - last.base;
+  if (renewing || !last.base || (grown < HEAVY / 2 && (grown < Math.max(last.base, 1e5) || at - last.at < 10e3))) return;
+  renewing = true;
+  const renew = () => { renewing = false; if (!until) watching?.again(); };
+  // When the page has nothing better to do. Not every browser can say when that is.
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(renew, { timeout: 2000 }); else setTimeout(renew);
+}
+
+/** Nothing is sent from here on, until there is a moment. */
+function rest(at = Date.now()) {
+  clearTimeout(ending);
+  until = 0;
+  put(JSON.stringify({ type: REST, timestamp: at }));
+}
+/** The moment is over: the page is read again, and with that `keep` begins to hold back. */
+function over() {
+  until = Math.min(until, Date.now());
+  watching?.again();
+}
+function endLater() {
+  clearTimeout(ending);
+  ending = setTimeout(over, until - Date.now());
+}
+
+/** Sends what has been held back, from `cut` on. The page as it was then is the picture with what had happened to it. */
+function release(cut: number) {
+  while (held[1] && held[1].at <= cut) held.shift();
+  for (const { lines } of held) {
+    let moved = -1;
+    lines.forEach(([at, , kind], i) => { if (at < cut && kind === MOVE) moved = i; });
+    lines.forEach(([at, line, kind], i) => {
+      if (at >= cut) put(line);
+      // The time is the first number after the type.
+      else if (!kind || i === moved) put(line.replace(/"timestamp":\d+/, '"timestamp":' + cut));
+    });
+  }
+  held = [];
+}
+
+/** Something happened that is worth a replay: sends what led to it, and what comes of it. */
+function capture(at: number) {
+  if (!lead) return;
+  const was = until;
+  until = Math.max(until, Date.now() + lead.after);
+  endLater();
+  if (!was) release(at - lead.before);
+}
+
+/** Where a visit begins, or where the page before left off: in the middle of a moment, or waiting for one. */
+function begun(from?: Saved | null) {
+  clearTimeout(ending);
+  known.clear();
+  held = [];
+  until = lead ? 0 : ALWAYS;
+  if (!lead || !from) return;
+  const were = from.until ?? 0;
+  if (were > Date.now() && were !== ALWAYS) { until = were; endLater(); }
+  else if (were) rest();
+  else if (Array.isArray(from.held)) held = from.held;
+}
+
+function tune(record: RecorderOptions['record']) {
+  const seconds = (n: unknown, or: number) => Math.min(typeof n === 'number' && n >= 0 ? n : or, 3600) * 1000;
+  const was = lead, { before, after }: Moments = typeof record === 'object' && record || {};
+  lead = record && record !== 'all' ? { before: seconds(before, 30), after: seconds(after, 10) } : null;
+  if (!visit || done || !was === !lead) return;
+  if (lead) over();
+  else { clearTimeout(ending); const waited = !until; until = ALWAYS; if (waited) release(Date.now()); }
 }
 
 /** Takes a picture of the page and follows it from there. */
@@ -319,6 +444,7 @@ function renew(user = visit?.user) {
   pack(); void flush();
   hush();
   const mine = visit = fresh(user);
+  begun();
   save();
   queueMicrotask(() => { if (visit === mine) { step('page', bare(location.href)); record(); } });
 }
@@ -440,7 +566,7 @@ function install() {
   addEventListener('pagehide', () => { closed = true; leave(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
   // Back from the browser's page cache: carry on.
-  addEventListener('pageshow', e => { closed = false; if (e.persisted && visit && !done) { save(); step('page', path); record(); } });
+  addEventListener('pageshow', e => { closed = false; if (e.persisted && visit && !done) { const last = load(); begun(last?.id === visit.id ? last : null); save(); step('page', path); record(); } });
 }
 
 /**
@@ -451,6 +577,7 @@ export function start(options: RecorderOptions = {}): void {
   if (typeof window === 'undefined') return;
   endpoint = new URL(options.endpoint ?? '/api/bloodtrail', location.href).href.replace(/\/+$/, '');
   asks = options.ask !== false;
+  tune(options.record);
   if (visit) { identify(options.user); return; }
   if ((navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
   const old = load(), recentVisit = old && Date.now() - old.seen < IDLE ? old : null;
@@ -461,6 +588,7 @@ export function start(options: RecorderOptions = {}): void {
   page = hex(4); batches = 0; done = false;
   visit = same ? { id: same.id, seen: Date.now(), user: user ?? same.user ?? '', asked: !!same.asked } : fresh(user ?? recentVisit?.user);
   outbox = Array.isArray(old?.outbox) ? old.outbox : [];
+  begun(same);
   save();
   install();
   path = bare(location.href);
@@ -494,6 +622,14 @@ export function identify(user: string | null | undefined): void {
   if (visit.user === name) return;
   if (visit.user) renew(name);
   else { visit.user = name; save(); }
+}
+
+/**
+ * Names something that happened, such as a declined payment. It is a step of the visit, and with `record: 'moments'`
+ * it is recorded with what led to it. Does nothing if nothing is being recorded.
+ */
+export function moment(name: string): void {
+  if (typeof window !== 'undefined') step('moment', short(scrub(name), 100) || 'a moment');
 }
 
 /** Opens the question "Did something go wrong?", from a button of your own. False if nothing is being recorded. */
