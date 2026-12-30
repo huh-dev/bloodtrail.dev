@@ -4,7 +4,10 @@
   "description": "Session replay for your own app: a recorder, a player, a dashboard and a small server handler. Recordings stay in your storage.",
   "license": "MIT",
   "homepage": "https://bloodtrail.dev",
-  "repository": "github:huh-dev/bloodtrail.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huh-dev/bloodtrail.dev.git"
+  },
   "keywords": [
     "session-replay",
     "session-recording",
@@ -49,7 +52,9 @@
     "test": "node --test \"test/*.test.ts\"",
     "test:browser": "npm run build && node test/browser/run.js",
     "demo": "npm run build && node examples/node/server.js",
-    "prepack": "npm run check && npm test && npm run build"
+    "prepack": "npm run check && npm test && npm run build",
+    "preversion": "git fetch origin main && test \"$(git branch --show-current)\" = main && git merge-base --is-ancestor origin/main HEAD && npm run check && npm test",
+    "postversion": "git push --atomic --follow-tags origin main"
   },
   "dependencies": {
     "@rrweb/replay": "2.4.2"

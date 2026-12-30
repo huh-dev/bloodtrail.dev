@@ -278,6 +278,16 @@ postgresStorage((text, params) => pool.query(text, params))
 
 **Anything else**: write an object with the five functions in [`Storage`](src/server/storage.ts).
 
+## Updating
+
+```bash
+npm install bloodtrail@latest
+```
+
+Then build and deploy your app. The recorder, the player, the dashboard and the server route are one package, so they are always updated together. What changed is under [releases](https://github.com/huh-dev/bloodtrail.dev/releases).
+
+Nothing updates by itself in a running app: the dashboard never loads code from us. To be told of new versions, let Dependabot or Renovate watch the package.
+
 ## Supported browsers
 
 | | Chrome and Edge | Firefox | Safari |

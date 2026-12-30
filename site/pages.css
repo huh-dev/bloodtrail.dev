@@ -129,6 +129,12 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .code .copy.stamp { min-height: 0; margin: 13px 16px 0 0; background: none; }
 .code:not(:has(figcaption)) pre { padding-block: 16px; padding-right: 96px; }
 
+/* The dashboard as it is. A click opens the picture alone, for a phone, where it is too small to read. */
+.shot { margin: 24px 0 32px; }
+.shot a, .shot img { display: block; }
+.shot img { width: 100%; height: auto; border-radius: 6px; background: var(--box); }
+.shot figcaption { margin-top: 12px; color: var(--ink-2); }
+
 .text table { width: 100%; margin: 20px 0; border-collapse: collapse; text-align: left; }
 .text th, .text td { padding: 12px 24px 12px 0; border-top: 1px solid var(--line); vertical-align: top; font-weight: 400; }
 .text thead th { padding-top: 0; border: 0; color: var(--ink-2); }

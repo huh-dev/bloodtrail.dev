@@ -52,6 +52,7 @@
         <li><a href="#the-recorder"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#record"/></svg></i>The recorder</a></li>
         <li><a href="#the-dashboard"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#bars"/></svg></i>Where to watch</a></li>
         <li><a href="#if-no-visits-show-up"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#find"/></svg></i>If no visits show up</a></li>
+        <li><a href="#update"><i><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#send"/></svg></i>Update</a></li>
       </ul>
     </li>
     <li><a href="#recorder"><i><svg class="ic drips" viewBox="0 0 24 26" aria-hidden="true"><use href="../icons.svg#recorder"/><use class="run" href="../icons.svg#recorder-run"/></svg></i>Recorder</a>
@@ -211,6 +212,10 @@ mountDashboard(document.querySelector('#visits'));
 <tr><th scope="row">“You do not have permission” in the dashboard</th><td><code>authorize</code> returned false for you.</td></tr>
 </tbody>
 </table>
+<h3 id="update">Update</h3>
+<figure class="code"><figcaption>Terminal</figcaption><pre tabindex="0"><code data-install="bloodtrail@latest">npm install bloodtrail@latest</code></pre></figure>
+<p>Then build and deploy your app. The recorder, the player, the dashboard and the server route are one package, so they are always updated together. What changed is under <a href="https://github.com/huh-dev/bloodtrail.dev/releases">releases</a>.</p>
+<p>Nothing updates by itself in a running app: the dashboard never loads code from us. To be told of new versions, let Dependabot or Renovate watch the package.</p>
 </section>
 <section aria-labelledby="recorder">
 <h2 id="recorder">Recorder</h2>
@@ -317,6 +322,7 @@ await fetch('/api/tickets', {
 <h2 id="player">Player and dashboard</h2>
 <p class="intro">The dashboard lists every visit and what went wrong. The player plays one visit, on any page. Use either or both.</p>
 <h3 id="dashboard">The dashboard</h3>
+<figure class="shot"><a href="overview.webp"><img src="overview.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The overview: 52 of 185 visits hit a problem. A chart shows the last 14 days, and below it are the problems, with “broke after clicking Pay now” first."></a><figcaption>The overview, with made-up visits to the demo shop.</figcaption></figure>
 <figure class="code"><figcaption>With React</figcaption><pre tabindex="0"><code>import { ReplayDashboard } from 'bloodtrail/react';
 
 &lt;ReplayDashboard style={{ height: '100dvh' }} /&gt;</code></pre></figure>
@@ -329,6 +335,7 @@ const dashboard = mountDashboard(document.querySelector('#visits'));</code></pre
 <li><strong>Replays</strong>: every visit, with search. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
 <li><strong>Settings</strong>: light or dark, the blood and the shortcuts, for each viewer.</li>
 </ul>
+<figure class="shot"><a href="replays.webp"><img src="replays.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The replays: a list of visits beside the replay of a checkout. What was typed shows as stars, and the row below says that Pay now was clicked 4 times and broke every time."></a><figcaption>A replay, at the moment the checkout broke. What was typed is only stars.</figcaption></figure>
 <h4 id="the-trash">The trash</h4>
 <p>Press the bin on a visit, or <code>delete</code> for the open one. In the trash you can watch, restore or delete it for good. It still counts for <code>keepDays</code> and <code>maxVisits</code>.</p>
 <table>
