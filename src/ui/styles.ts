@@ -243,10 +243,25 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .folder:hover { background: var(--lift); color: var(--ink); }
 .folder:focus-visible { outline-offset: -2px; }
 .folder .n { margin-left: auto; color: var(--ink-3); }
-/* What just happened, in the corner where nothing else is. */
-.toast { position: absolute; z-index: 10; top: 18px; right: 20px; display: flex; align-items: center; gap: 2.5ch; max-width: calc(100% - 32px); min-height: 44px; padding: 4px 18px; border-radius: var(--round); background: var(--ink); color: var(--ground); opacity: 0; pointer-events: none; transition: opacity .15s; }
-.toast.on { opacity: 1; pointer-events: auto; }
-.toast .link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+/* What just happened. The slab slides out from under the edge of the sheet. */
+.toast { position: absolute; z-index: 10; top: 8px; right: 36px; max-width: calc(100% - 72px); clip-path: inset(0 0 -40px); pointer-events: none; }
+.slab { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 7px 8px 7px 20px; border-radius: 0 0 var(--round) var(--round); background: var(--bar); line-height: 1.4; visibility: hidden; transform: translateY(calc(-100% - 26px)); transition: transform .3s var(--ease), visibility 0s .3s; }
+.slab.on { visibility: visible; transform: none; transition-delay: 0s; pointer-events: auto; }
+.told { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.slab .btn { min-height: 32px; border-radius: 6px; background: color-mix(in srgb, transparent, currentColor 12%); }
+.slab .btn:hover { background: color-mix(in srgb, transparent, currentColor 22%); }
+.slab .btn.icon { width: 32px; background: none; }
+.slab .btn.icon:hover { background: color-mix(in srgb, transparent, currentColor 12%); }
+.slab .btn + .btn { margin-left: -6px; }
+.slab .btn .ic { width: 12px; height: 12px; }
+/* Red all over is something that went wrong. */
+.slab.failed, .slab.failed .btn { color: var(--on); }
+.slab.failed { background: var(--stamp); }
+.slab.failed :focus-visible { outline-color: var(--on); }
+.runs { position: absolute; top: 100%; left: 28px; width: 84px; height: 25px; overflow: hidden; visibility: hidden; pointer-events: none; }
+.on.runny .runs { visibility: visible; }
+.runs svg { display: block; width: 84px; height: 25px; fill: var(--red); overflow: visible; }
+.failed .runs svg { fill: var(--stamp); }
 
 /* Above the page: where you are, and the way to hide the panel. */
 .crumb { flex: none; display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 28px; font: 500 19px/1.3 var(--head); }
@@ -388,15 +403,20 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
 /* A phone. The pages move to the top, and a visit opens in place of the list. */
 @container (max-width: 760px) {
   .app { flex-direction: column; }
-  .side { width: auto; flex-direction: row; align-items: center; gap: 12px; padding: 4px 12px; }
+  /* On the right there is room for the foot of the last tab beside the corner of the sheet. */
+  .side { width: auto; flex-direction: row; align-items: center; gap: 18px; padding: 6px 24px 0 12px; }
   .logo, .leave:not([hidden]) + .logo { margin: 0; }
-  .leave { width: 44px; margin: 0 -8px 0 -12px; }
+  .leave { width: 44px; margin: 0 -10px 0 -12px; }
   .leave b { display: none; }
   .leave .ic { width: 20px; height: 20px; }
-  .nav { flex-direction: row; justify-content: space-between; gap: 0; }
-  .nav button { gap: 0; min-width: 48px; height: 56px; padding: 0 2px; font-size: 13px; }
+  .nav { flex-direction: row; gap: 0; }
+  .nav button { flex: 1; gap: 1px; min-width: 0; height: 60px; padding: 0 0 2px; font-size: 13px; }
   .nav [data-page=settings] { margin: 0; }
-  .count { top: 1px; }
+  .here { border-radius: 12px 12px 0 0; background: var(--sheet); }
+  /* Its feet, that curve out into the sheet. */
+  .here::before, .here::after { content: ""; position: absolute; bottom: 0; width: 12px; height: 12px; background: radial-gradient(circle at var(--from) 0, transparent 11.5px, var(--sheet) 12px); }
+  .here::before { --from: 0; right: 100%; }
+  .here::after { --from: 100%; left: 100%; }
   .panel, .main { width: auto; margin: 0; border-radius: 12px 12px 0 0; }
   .main { flex: 1; }
   .panel { flex: 1; order: 1; min-height: 0; padding-top: 12px; }
@@ -420,16 +440,28 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   #o-visits .line { grid-template-columns: minmax(0, 1fr) auto; padding-block: 11px; }
   #o-visits .what { grid-column: 1 / -1; grid-row: 2; }
   #o-visits .strip { display: none; }
-  .toast { top: auto; right: 16px; bottom: 16px; left: 16px; justify-content: space-between; }
+  /* Within reach of the thumb, with room below it for the blood. */
+  .toast { top: auto; right: 16px; bottom: 30px; left: 16px; max-width: none; clip-path: none; }
+  .slab { padding: 4px 4px 4px 16px; border-radius: var(--round); transform: translateY(calc(100% + 30px)); }
+  /* So the list does not show in pieces between the runs. */
+  .slab::before { content: ""; position: absolute; z-index: -1; inset: 100% -16px -30px; background: var(--sheet); }
+  .slab .btn { min-height: 44px; }
+  .slab .btn.icon { width: 44px; }
   .open { padding: 8px 16px 16px; }
   #close { display: inline-flex; align-self: flex-start; margin: 0 0 6px -8px; padding: 4px 8px; }
   .set { grid-template-columns: minmax(0, 1fr); }
   .help { padding-inline: 16px; }
   .help dl div { grid-template-columns: 17ch minmax(0, 1fr); gap: 10px; }
 }
-@container (max-width: 370px) { .logo { display: none; } }
+@container (max-width: 370px) {
+  .logo { display: none; }
+  /* With nothing before it, the first tab needs room for its foot as well. */
+  .leave[hidden] ~ .nav { margin-left: 12px; }
+}
 /* Movement goes. Colour changes stay. */
 @media (prefers-reduced-motion: reduce) {
+  .slab { transform: none; opacity: 0; transition: opacity .15s, visibility 0s .15s; }
+  .slab.on { opacity: 1; }
   .sk { animation: none; }
   .nav .run, .here, .glide, .day i, .line .go, .leave .ic, .seg button::after { transition: none; }
   .line:hover .go, .leave:hover .ic { transform: none; }

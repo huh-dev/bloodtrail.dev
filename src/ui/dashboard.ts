@@ -3,8 +3,9 @@ import { bloodChart, dayName } from './blood.ts';
 import { icon, LOGO, type IconName } from './icons.ts';
 import { SHORTCUTS, shortcuts } from './keys.ts';
 import { mountPlayer } from './player.ts';
-import { ago, baseOf, get, make, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
+import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
+import { TOAST, toasts } from './toast.ts';
 import { daysOf, groupsOf, keyOf, knotsOf, matches, troubleOf, type Day, type Group } from './sums.ts';
 
 export interface DashboardOptions {
@@ -76,7 +77,7 @@ const HTML = `<aside class="side">
   <div class="top"><h2 class="cap" id="help-title">Shortcuts</h2><button class="btn quiet icon" id="help-close" aria-label="Close">${icon('close')}</button></div>
   ${SHORTCUTS.map(([about, keys]) => `<h3 class="soft">${about}</h3><dl>${keys.map(([keys, what]) => `<div><dt>${keys.map(k => k === '–' ? k : `<kbd>${k}</kbd>`).join(' ')}</dt><dd>${what}</dd></div>`).join('')}</dl>`).join('')}
 </dialog>
-<div class="toast" id="toast"><span id="told" role="status"></span><button class="link" id="undo" hidden></button></div>`;
+${TOAST}`;
 
 const EVERY = 5000;
 const STAMPS = { broke: 'broke', rage: 'rage clicks', wrote: 'wrote' };
@@ -484,20 +485,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     return false;
   }
 
-  // One line at the bottom says what happened, and how to take it back.
-  let quiet: ReturnType<typeof setTimeout> | undefined, act: (() => void) | null = null;
-  function hush() {
-    // Not from under someone's hand.
-    if ($('toast').matches(':hover, :focus-within')) { quiet = setTimeout(hush, 1500); return; }
-    $('toast').classList.remove('on'); $('undo').hidden = true; $('told').textContent = '';
-  }
-  function say(text: string, button = '', does: (() => void) | null = null) {
-    clearTimeout(quiet);
-    $('told').textContent = text; $('undo').textContent = button; $('undo').hidden = !button; act = does;
-    $('toast').classList.add('on');
-    quiet = setTimeout(hush, 7000);
-  }
-  $('undo').addEventListener('click', () => { const does = act; act = null; $('undo').hidden = true; does?.(); });
+  const { say, fail, close: hush } = toasts($, still, () => ($('list').checkVisibility() ? $('list') : $(on)).focus({ preventScroll: true }));
 
   /** Counts every change made here, and those the server has not answered yet. */
   let edits = 0, saving = 0;
@@ -525,13 +513,13 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     const wasOpen = current === id, set = (v: Visit, at: number | undefined) => { if (at) v.trashed = at; else delete v.trashed; };
     set(v, into ? Date.now() : undefined);
     if (undoing && page === 'replays' && !!v.trashed === binned) { choose(id); draw(); } else close(o => o.id === id);
-    say(into ? 'moved to the trash.' : 'restored.', undoing ? '' : 'undo', () => void move(id, !into, wasOpen));
+    say(into ? 'moved to the trash.' : 'restored.', { kind: String([into, undoing]), all: n => many(n, 'visit') + (into ? ' moved to the trash.' : ' restored.'), ...!undoing && { does: () => void move(id, !into, wasOpen) } });
     try { await ask('PATCH', '/visits/' + id, { trashed: into }); } catch (e) {
       if (signal.aborted) return;
       const now = visits?.find(v => v.id === id);
       if (now) set(now, was);
       draw();
-      say(statusOf(e) === 404 ? 'this visit is already gone.' : statusOf(e) === 405 ? 'the server route does not take PATCH yet. update it, or start it again.' : 'could not ' + (into ? 'delete' : 'restore') + ' it. try again in a moment.');
+      fail(statusOf(e) === 404 ? 'this visit is already gone.' : statusOf(e) === 405 ? 'the server route does not take PATCH yet. update it, or start it again.' : 'could not ' + (into ? 'delete' : 'restore') + ' it. try again in a moment.');
     }
   }
   async function destroyAll(path: string, gone: (v: Visit) => boolean, done: string) {
@@ -541,7 +529,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       visits = (visits ?? []).filter(v => !gone(v));
       close(gone);
       say(done);
-    } catch { if (!signal.aborted) say('could not delete. try again in a moment.'); }
+    } catch { if (!signal.aborted) fail('could not delete. try again in a moment.'); }
   }
   toss.addEventListener('click', () => { if (current) void move(current, true); });
   restore.addEventListener('click', () => { if (current) void move(current, false); });
@@ -573,6 +561,6 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       if (id) { choose(id, false); watch(id); } else { choose(null, false); turn('overview'); }
     },
     setTheme(theme) { appTheme = theme; paint(); },
-    destroy() { clearInterval(timer); calm(); clearTimeout(quiet); room.disconnect(); chart.close(); player.destroy(); view.close(); },
+    destroy() { clearInterval(timer); calm(); hush(); room.disconnect(); chart.close(); player.destroy(); view.close(); },
   };
 }
