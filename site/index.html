@@ -67,18 +67,23 @@
       </div>
       <div class="track"><div class="fill"></div><div class="marks" aria-hidden="true"></div><div class="knob"></div><input type="range" min="0" max="22" step=".5" value="9" aria-label="Position in the visit"></div>
     </div>
-    <div role="tabpanel" id="pane-site" aria-labelledby="tab-site">
-      <button class="command" data-copy><code>npm install <span class="red">bloodtrail</span></code><span class="copy" role="status">copy</span></button>
-    </div>
-    <div role="tabpanel" id="pane-server" aria-labelledby="tab-server" hidden>
-      <button class="command" data-copy><code><span class="dim">&lt;</span><span class="red">BloodtrailRecorder</span><span class="dim"> /&gt;</span></code><span class="copy" role="status">copy</span></button>
-    </div>
+  </section>
   </div>
-  <p><a class="button" href="#replay" id="watch">Play the visit</a></p>
-</header>
 
-<main>
-  <section class="band" id="replay" aria-labelledby="h-replay">
+  <section class="band" id="masking" aria-labelledby="h-masking">
+    <div class="rail">
+      <h2 id="h-masking">Typing is masked</h2>
+      <p>every character becomes a star before it is sent.</p>
+    </div>
+    <div>
+      <p class="hint"><label for="typed">they type a card number.</label> <b>type over it.</b></p>
+      <!-- Drawn by drop.js. -->
+      <div class="fall" id="fall"><canvas aria-hidden="true"></canvas><input id="typed" value="4242 4242 4242 4242" autocomplete="off" maxlength="19" inputmode="numeric" spellcheck="false"></div>
+      <p class="got">you get <output id="masked" for="typed">19 stars.</output></p>
+    </div>
+  </section>
+
+  <section class="band" id="rage" aria-labelledby="h-rage">
     <div class="rail">
       <h2 id="h-replay">a visit, played back</h2>
       <p>the page as the visitor saw it, next to every step they took.</p>
