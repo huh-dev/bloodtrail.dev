@@ -1,4 +1,6 @@
 import type { StepKind, Visit } from '../types.ts';
+import { useFonts } from './fonts.ts';
+import { INK } from './icons.ts';
 
 /** `auto` follows the visitor's system. */
 export type Theme = 'light' | 'dark' | 'auto';
@@ -17,14 +19,15 @@ export function open(host: HTMLElement, styles: string[], html: string, theme: T
   const box = document.createElement('div'), root = box.attachShadow({ mode: 'open' });
   box.setAttribute('data-trail-block', '');
   root.adoptedStyleSheets = styles.map(css => { const sheet = new CSSStyleSheet(); sheet.replaceSync(css); return sheet; });
-  root.innerHTML = `${ICONS}<div class="app" data-trail-block>${html}</div>`;
+  root.innerHTML = `${INK}${ICONS}<div class="app" data-trail-block>${html}</div>`;
   const over = new AbortController(), { signal } = over, light = matchMedia('(prefers-color-scheme: light)');
   const paint = () => { box.dataset.theme = theme === 'auto' ? (light.matches ? 'light' : 'dark') : theme; };
   light.addEventListener('change', paint, { signal });
   paint();
   host.replaceChildren(box);
+  useFonts(box);
   return {
-    root, signal,
+    root, signal, box,
     $: <T extends Element = HTMLElement>(id: string) => root.getElementById(id) as unknown as T,
     setTheme(next: Theme) { theme = next; paint(); },
     close() { over.abort(); box.remove(); },
