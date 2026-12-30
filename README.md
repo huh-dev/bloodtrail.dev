@@ -310,7 +310,7 @@ npm install
 npm run demo
 ```
 
-The demo is a small shop at [localhost:3000](http://localhost:3000), with the dashboard at [localhost:3000/admin](http://localhost:3000/admin). Its Pay button is broken on purpose, so press it a few times and then watch yourself do it.
+The demo is a small shop at [localhost:3000](http://localhost:3000), with the dashboard at [localhost:3000/admin](http://localhost:3000/admin). Its Pay button is broken on purpose, so press it a few times and then watch yourself do it. The dashboard starts with made-up visits from the last two weeks, so there is something to watch right away.
 
 ## Contributing
 

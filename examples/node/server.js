@@ -5,12 +5,18 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBloodtrail, fileStorage, toNode } from '../../dist/server/index.js';
+import { fill } from './sample.js';
 
 const here = path => fileURLToPath(new URL(path, import.meta.url));
 const PORT = Number(process.env.PORT ?? 3000);
 
+const storage = fileStorage(process.env.DATA ?? here('data'));
+// Only for the demo: made-up visits, so there is something to watch.
+const added = await fill(storage);
+if (added) console.log(`added ${added} made-up visits`);
+
 const trail = createBloodtrail({
-  storage: fileStorage(process.env.DATA ?? here('data')),
+  storage,
   // A demo that only this machine can reach. In your app, check that the user is an admin.
   authorize: () => true,
 });
