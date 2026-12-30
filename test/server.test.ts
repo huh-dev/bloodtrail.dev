@@ -12,7 +12,7 @@ import { app, batch, folder, ID, OTHER, STEPS } from './helpers.ts';
 test('watching and deleting need permission, on every route', async () => {
   const { send, call, list } = app(fileStorage(await folder()));
   await send(batch('a1'));
-  for (const [method, path] of [['GET', '/visits'], ['GET', '/visits/' + ID], ['DELETE', '/visits/' + ID]] as const) assert.equal((await call(method, path)).status, 403);
+  for (const [method, path] of [['GET', '/visits'], ['GET', '/visits/' + ID], ['PATCH', '/visits/' + ID], ['DELETE', '/visits/' + ID], ['DELETE', '/trash']] as const) assert.equal((await call(method, path)).status, 403);
   assert.equal((await list()).length, 1);
   assert.throws(() => createBloodtrail({ storage: fileStorage('x') } as unknown as BloodtrailOptions), /authorize/);
 });

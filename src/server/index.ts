@@ -28,10 +28,10 @@ export interface BloodtrailOptions {
 export interface Bloodtrail {
   /** Answers the recorder, the player and the dashboard. */
   handler: (request: Request) => Promise<Response>;
-  /** Every visit, latest first. `user` picks the visits of one user. */
+  /** Every visit, latest first, also those in the trash: they have `trashed`. `user` picks the visits of one user. */
   visits: (filter?: { user?: string }) => Promise<Visit[]>;
   read: (id: string) => Promise<Recording | null>;
-  /** False if there was no such visit. */
+  /** Deletes a visit for good, whether it is in the trash or not. False if there was no such visit. */
   remove: (id: string) => Promise<boolean>;
   /** Deletes what is too old or too many. Happens by itself while there is traffic. */
   sweep: () => Promise<void>;
@@ -132,6 +132,26 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     };
   }
   const remove = async (id: string) => validId(id) && storage.remove(id);
+  /** Moves a visit to the trash, or back. False if there was no such visit. */
+  async function trash(id: string, into: boolean): Promise<boolean> {
+    let there = false;
+    if (validId(id)) await storage.update(id, found => {
+      there = !!found;
+      if (!found || !!found.visit.trashed === into) return null;
+      const { trashed: _, ...visit } = found.visit;
+      return { visit: { ...found, visit: into ? { ...visit, trashed: Date.now() } : visit }, batch: null };
+    });
+    return there;
+  }
+  /** What a request asks to change about a visit. Null if it makes no sense. */
+  async function readChange(request: Request): Promise<{ trashed: boolean } | null> {
+    const body = await readBody(request);
+    if (typeof body === 'string') return null;
+    try {
+      const { trashed } = JSON.parse(body.text) as { trashed?: unknown };
+      return typeof trashed === 'boolean' ? { trashed } : null;
+    } catch { return null; }
+  }
 
   // Not compressed here: frameworks do that, and some would do it twice. `toNode` does it for the rest.
   const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -141,8 +161,13 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     const [route, id, ...rest] = at < 0 ? [] : pathname.slice(at + path.length).split('/').filter(Boolean);
     const { method } = request, missing = () => new Response(null, { status: 404 });
     if (route === 'trail' && id === undefined) return method === 'POST' ? take(request) : new Response(null, { status: 405, headers: { Allow: 'POST' } });
-    if (route !== 'visits' || rest.length) return missing();
+    if ((route !== 'visits' && route !== 'trash') || rest.length || (route === 'trash' && id !== undefined)) return missing();
     if (!await authorize(request)) return new Response('You may not watch recordings.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    if (route === 'trash') {
+      if (method !== 'DELETE') return new Response(null, { status: 405, headers: { Allow: 'DELETE' } });
+      for (const v of await visits()) if (v.trashed) await remove(v.id);
+      return new Response(null, { status: 204 });
+    }
     if (id === undefined && method === 'GET') {
       await sweepSometimes();
       return json(await visits());
@@ -150,6 +175,12 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     if (id !== undefined && method === 'GET') {
       const recording = await read(id);
       return recording ? json(recording) : missing();
+    }
+    // PATCH, because a browser never sends one to another site without asking that site first.
+    if (id !== undefined && method === 'PATCH') {
+      const change = await readChange(request);
+      if (!change) return new Response(null, { status: 400 });
+      return await trash(id, change.trashed) ? new Response(null, { status: 204 }) : missing();
     }
     if (id !== undefined && method === 'DELETE') return await remove(id) ? new Response(null, { status: 204 }) : missing();
     return new Response(null, { status: 405 });

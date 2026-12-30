@@ -43,6 +43,37 @@ export function testStorage(make: () => Promise<Storage>) {
     assert.equal(await trail.read(ID), null);
   });
 
+  test('a visit goes to the trash and back whole, and stays there while its visitor carries on', async () => {
+    const { send, call, list, read } = app(await make()), admin = { cookie: 'admin' };
+    const move = async (trashed: unknown, id = ID) => (await call('PATCH', '/visits/' + id, admin, JSON.stringify({ trashed }))).status;
+    await send(batch('a1')); await send(batch('b1', { visit: OTHER }));
+    const before = await read();
+    assert.equal(await move(true), 204);
+    const { trashed, ...rest } = (await read()).visit;
+    assert.ok(trashed! > 0);
+    assert.deepEqual(rest, before.visit);
+    // Again is no later, and a new batch does not take it out.
+    assert.equal(await move(true), 204);
+    await send(batch('a2'));
+    assert.deepEqual((await list()).map(v => [v.id, v.trashed, v.clicks]).sort(), [[ID, trashed, 2], [OTHER, undefined, 1]]);
+    assert.equal(await move(false), 204);
+    assert.ok(!('trashed' in (await read()).visit));
+    assert.equal((await read()).events.length, 4);
+    assert.equal(await move(true, 'a'.repeat(32)), 404);
+    for (const wrong of ['yes', 1, null, undefined]) assert.equal(await move(wrong), 400);
+  });
+
+  test('emptying the trash deletes what is in it, and nothing else', async () => {
+    const { send, call, list, trail } = app(await make()), admin = { cookie: 'admin' };
+    await send(batch('a1')); await send(batch('b1', { visit: OTHER }));
+    await call('PATCH', '/visits/' + ID, admin, '{"trashed":true}');
+    assert.equal((await call('DELETE', '/trash', admin)).status, 204);
+    assert.deepEqual((await list()).map(v => v.id), [OTHER]);
+    assert.equal(await trail.read(ID), null);
+    assert.equal((await call('DELETE', '/trash', admin)).status, 204);
+    assert.equal((await list()).length, 1);
+  });
+
   test('old visits and the ones over the limit are deleted, oldest first', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
     const storage = await make(), { send, list, trail } = app(storage, { keepDays: 1, maxVisits: 2 });
