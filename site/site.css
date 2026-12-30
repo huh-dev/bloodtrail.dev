@@ -1,112 +1,137 @@
-/* The public front page. Same colours and type as web/dashboard.css and blood-lang.org. */
+/* The public site: what every page shares, and the front page. The other pages add pages.css.
+   The look follows blood-lang.org: one text size, a narrow column of titles beside a wide one, black and grey ink,
+   and red stamps with a worn edge. The edges are the SVG filters at the top of every page. */
 @font-face { font-family: "OpenMono"; src: url("fonts/openmono-kinky-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "OpenMono"; src: url("fonts/openmono-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "OpenMono Cond"; src: url("fonts/openmono-cond-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Anton"; src: url("fonts/anton.woff2") format("woff2"); font-display: swap; }
 :root {
   color-scheme: dark;
-  --ground: #0a0a0a; --box: #131211; --lift: #1d1b1a; --line: #343230; --line-lit: #6a655e;
-  --red: #dc1f3a; --red-stamp: #e62f49; /* dark text needs a little more light */ --red-lit: #f4475f; --red-deep: #b9172f; --red-text: #f4606f; --amber: #f0b44c;
-  --ink: #fff; --ink-2: #a8a4a0;
+  --ground: #0a0a0a; --box: #131211; --lift: #1d1b1a; --line: #262626; --line-lit: #505050;
+  --red: #dc1f3a; --red-lit: #f23652; --red-text: #f4475f; --stamp: #e8324c; --tan: #d9c594;
+  --ink: #fff; --ink-1: #e6e6e6; --ink-2: #a2a2a2; --ink-3: #898989;
   --text: "OpenMono", ui-monospace, Menlo, Consolas, monospace;
-  --head: "OpenMono Cond", "OpenMono", ui-monospace, monospace;
-  --gutter: clamp(18px, 4vw, 48px);
+  --head: "OpenMono Cond", "OpenMono", ui-monospace, Menlo, Consolas, monospace;
+  --big: "Anton", Impact, sans-serif;
+  --out: cubic-bezier(.16, 1, .3, 1);
+  /* The page is 1200 wide at most, centred. */
+  --gutter: max(clamp(16px, 4vw, 48px), (100% - 1200px) / 2);
+  --rail: 260px; --gap: clamp(32px, 4vw, 58px);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scrollbar-color: var(--line-lit) transparent; scrollbar-width: thin; -webkit-text-size-adjust: 100%; }
-body { margin: 0 auto; max-width: calc(1200px + 2 * var(--gutter)); padding: 0 var(--gutter); background: var(--ground); color: var(--ink); font: 400 16px/1.65 var(--text); font-variant-ligatures: none; font-variant-numeric: tabular-nums; }
+html { background: var(--ground); scrollbar-color: var(--line-lit) transparent; scrollbar-width: thin; -webkit-text-size-adjust: 100%; }
+body { position: relative; margin: 0; background: var(--ground); color: var(--ink); font: 400 clamp(15px, 14px + .1vw, 16px)/1.65 var(--text); font-variant-ligatures: none; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overflow-x: clip; }
+/* The tooth of the paper, over everything. */
+body::after { content: ""; position: absolute; inset: 0; z-index: 8; pointer-events: none; opacity: .05; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='11' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"); }
 h1, h2, p, ol, dl, dd { margin: 0; padding: 0; font: inherit; }
 ol { list-style: none; }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+input, textarea { caret-color: var(--red); }
 code { font: inherit; overflow-wrap: anywhere; }
-b { font-weight: 400; color: var(--ink); }
-a { color: var(--red-text); text-underline-offset: .25em; transition: color .15s; }
-a:hover { color: var(--ink); }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-lit); text-decoration-thickness: 1px; text-underline-offset: .28em; transition: color .15s, text-decoration-color .15s; }
+a:hover { text-decoration-color: var(--red); }
 ::selection { background: var(--red); color: #fff; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-.dim { color: var(--ink-2); }
 .red { color: var(--red-text); }
-.amber { color: var(--amber); }
+.amber { color: var(--tan); }
 .defs { position: absolute; }
-.skip { position: absolute; left: var(--gutter); top: 12px; z-index: 9; padding: 6px 12px; background: var(--ink); color: var(--ground); transform: translateY(-80px); }
-.skip:hover { color: var(--ground); }
-.skip:focus { transform: none; color: var(--ground); }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip { position: absolute; left: 16px; top: -80px; z-index: 9; padding: 8px 14px; background: #fff; color: #000; }
+.skip:focus { top: 12px; }
 
-.hero { display: grid; gap: 28px; justify-items: start; padding: 120px 0 104px; }
-.logo { display: flex; gap: 8px; height: 48px; margin-bottom: 12px; color: var(--red); }
-.logo svg { display: block; height: 100%; width: auto; overflow: visible; fill: currentColor; filter: url(#ink); }
-.logo text { font-family: "Anton", Impact, sans-serif; }
-h1 { max-width: 72ch; text-wrap: pretty; }
-h2 { font: 500 21px/1.3 var(--head); letter-spacing: .04em; text-transform: uppercase; text-wrap: balance; }
+/* The mark and the name, printed from one plate. The drips hang below the line. */
+.lockup { --cap: 48px; display: flex; align-items: flex-start; width: max-content; height: var(--cap); color: var(--red); font: 400 calc(var(--cap) / .86)/1 var(--big); text-transform: uppercase; text-decoration: none; filter: url(#plate); user-select: none; -webkit-user-select: none; }
+.lockup svg { flex: none; height: calc(var(--cap) * 1.42); margin-right: calc(var(--cap) * .2); fill: currentColor; }
+.lockup span { line-height: var(--cap); }
+a.lockup:hover { color: var(--red-lit); }
 
-.stamp { position: relative; z-index: 0; display: inline-block; padding: 0 .5ch; color: var(--ground); font-weight: 700; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
-.stamp::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 2px; background: var(--red-stamp); filter: url(#stamp-1); transition: background .15s; }
-.stamp:nth-of-type(2)::before { filter: url(#stamp-2); }
-.stamp:nth-of-type(3)::before { filter: url(#stamp-3); }
-a.stamp:hover { color: var(--ground); }
-a.stamp:hover::before { background: var(--red-lit); }
+/* Black capitals on red ink. The ink is a layer of its own, so its worn edge never touches a letter. */
+.stamp { position: relative; display: inline-block; padding: 0 calc(.5ch - .04em) 0 .5ch; color: var(--ground); font-weight: 700; line-height: 1.35; letter-spacing: .04em; text-decoration: none; text-transform: uppercase; white-space: nowrap; isolation: isolate; }
+.stamp::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 2px; background: var(--stamp); filter: url(#ink); transition: background .15s; }
+.stamp:nth-of-type(even)::before { filter: url(#ink-2); }
+a.stamp:hover::before { background: #ff5068; }
 a.stamp:active { top: 1px; }
 
-.start { width: 100%; max-width: 810px; }
-.tabs { display: flex; gap: 26px; margin-bottom: 16px; }
-.tabs button { position: relative; min-height: 44px; padding: 8px 0; border: 0; background: none; color: var(--ink-2); font: 500 17px/1.6 var(--head); letter-spacing: .05em; text-transform: uppercase; transition: color .15s; }
-.tabs button::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--line-lit); }
-.tabs button:hover, .tabs [aria-selected=true] { color: var(--ink); }
-.tabs [aria-selected=true]::after { height: 3px; background: var(--red); filter: url(#ink); }
-.command { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 3ch; width: 100%; padding: 18px 22px; border: 1px solid var(--line); border-radius: 0; background: var(--box); text-align: left; transition: border-color .15s, background .15s; }
-.command:hover { border-color: var(--line-lit); }
-.command:active { background: var(--lift); }
-.command code { min-width: 0; }
-.copy { margin-left: auto; color: var(--ink-2); transition: color .15s; }
-.command:hover .copy, .copy.done { color: var(--ink); }
-.button { display: inline-flex; align-items: center; min-height: 46px; padding: 9px 18px; border: 0; border-radius: 2px; background: var(--red); color: #fff; text-decoration: none; transition: background .15s; }
-.button:hover { background: var(--red-deep); color: #fff; }
-.button:active { transform: translateY(1px); }
+.head, .band h2 { color: #f2f2f2; font: 500 1.3em/1.27 var(--head); letter-spacing: .04em; text-transform: uppercase; text-wrap: balance; }
+/* The title of the section you are in is stamped by site.js, which knows how wide its words are. Nothing moves to make room. */
+.band h2 { position: relative; isolation: isolate; transition: color .15s; }
+.band h2::before { content: ""; position: absolute; z-index: -1; inset: -.22em auto -.18em -.5ch; width: calc(var(--wide, 100%) + 1ch); border-radius: 2px; background: var(--stamp); filter: url(#ink); opacity: 0; transition: opacity .15s; }
+.band h2.struck { color: var(--ground); }
+.band h2.struck::before { opacity: 1; }
+.go { color: var(--red-text); text-decoration: none; }
+.go:hover { color: var(--ink); }
 
-.band { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px 57px; padding-bottom: 128px; scroll-margin-top: 40px; }
-.band:last-child { padding-bottom: 0; }
-.rail { display: grid; gap: 14px; align-content: start; }
-.rail p, .say { color: var(--ink-2); text-wrap: pretty; }
-.say { margin-bottom: 22px; }
+/* The name and the links, the same on every page. The one you are on is wet, and drips like the name. */
+header { position: sticky; top: -140px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 24px; padding: 32px var(--gutter) 0; }
+/* It scrolls away with the page, drips and all, and header.js brings it back when you scroll up. */
+header:is(.back, :has(:focus-visible)) { top: 0; }
+header.back::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -16px; background: var(--ground); }
+header .lockup { --cap: 40px; }
+header nav { display: flex; gap: 0 28px; }
+header nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font: 500 1.12em/1 var(--head); letter-spacing: .04em; text-decoration: none; text-transform: uppercase; }
+header nav a:hover { color: var(--ink); }
+header nav a[aria-current] { color: var(--red-text); }
+/* A line as wide as the word. The drips are in its first 34px, so the shortest word has them all. */
+header nav a[aria-current]::after { --drips: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='38' height='24'><path d='M0 0H38V3C35 3 34 4 33.600 6V9.500A1.600 1.600 0 0 1 30.400 9.500V6C30 4 29 3 26 3H23C20 3 18.600 4 18.200 7V19A2.100 2.100 0 0 1 14 19V7C13.700 5 13.200 4.400 12.500 4.400S11.400 5 11.200 6V11A1.500 1.500 0 0 1 8.200 11V6C7.800 4 6 3 0 3Z'/></svg>"); content: ""; position: absolute; left: 0; right: 0; top: 33px; height: 24px; background: currentColor; forced-color-adjust: none; pointer-events: none; -webkit-mask: var(--drips) no-repeat, linear-gradient(#000, #000) 0 0/100% 3px no-repeat; mask: var(--drips) no-repeat, linear-gradient(#000, #000) 0 0/100% 3px no-repeat; }
+/* The star on GitHub: a tag that hangs from the top of the page, in the ink of the stamps. It drips past the header.
+   The number of stars is written into the pages by .github/stars.js. */
+header nav .tag { flex-direction: column; justify-content: center; gap: 7px; width: 58px; height: 76px; margin-top: -32px; color: var(--ground); font: 700 14px/1 var(--text); letter-spacing: 0; isolation: isolate; }
+.tag::before { content: ""; position: absolute; z-index: -1; left: 0; top: 0; width: 100%; aspect-ratio: 58 / 112; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 112'><path fill='%23e8324c' d='M0 0H58V78a5 5 0 0 1-10 0a4 4 0 0 0-8 0V101a6 6 0 0 1-12 0V80a4 4 0 0 0-8 0V88a5 5 0 0 1-10 0V76a3 3 0 0 0-5-2A3.500 3.500 0 0 1 0 72Z'/></svg>") 0 0/100% 100% no-repeat; filter: url(#plate); transform-origin: top; pointer-events: none; }
+.tag svg { width: 26px; height: 26px; fill: currentColor; }
+header nav .tag:hover { color: var(--ground); }
+/* With the keyboard the star and the number light up instead of a line around the tag. The clear outline is what high contrast shows. */
+header nav .tag:focus-visible { color: #fff; outline-color: transparent; }
+.tag:hover::before { filter: url(#plate) brightness(1.15); }
+.tag:focus-visible::before { filter: url(#plate) brightness(.8); }
 
-/* The recorded shop, drawn at 720 by 500 and scaled to fit. */
-.view { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; }
-.screen { --ground-s: #171614; --ink-s: #eceae5; --soft-s: #a5a19a; --line-s: #3a3734; --edge-s: #6a655e; position: relative; aspect-ratio: 720 / 500; overflow: hidden; background: var(--ground-s); }
-.shop { position: absolute; top: 0; left: 0; width: 720px; height: 500px; padding: 26px 44px; transform-origin: 0 0; color: var(--ink-s); font: 400 16px/1.45 system-ui, sans-serif; }
-.shop .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
-.shop .name { font: 400 25px/1 "Anton", sans-serif; }
-.shop .title { margin-bottom: 14px; font-size: 29px; font-weight: 700; line-height: 1.15; }
-.shop b { font-weight: 700; color: inherit; }
-.shop .good { display: grid; grid-template-columns: 1fr 70px 150px; align-items: center; gap: 20px; padding: 14px 0; border-top: 1px solid var(--line-s); }
-.shop .good b { display: block; font-size: 18px; }
-.shop small { font-size: 15px; color: var(--soft-s); }
-.shop .btn { display: block; padding: 10px 14px; border: 1px solid var(--ink-s); border-radius: 6px; font-size: 15px; font-weight: 600; text-align: center; }
-.shop .btn.main { background: var(--ink-s); color: var(--ground-s); }
-.shop .btn.down { transform: translateY(1px); opacity: .8; }
-.shop .end { display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--line-s); }
-.shop .form { display: grid; gap: 12px; width: 380px; }
-.shop .field { display: grid; gap: 4px; font-size: 15px; font-weight: 600; }
-.shop .input { height: 40px; padding: 7px 11px; border: 1px solid var(--edge-s); border-radius: 6px; background: #0f0e0d; font-size: 16px; font-weight: 400; line-height: 24px; overflow: hidden; }
-.shop .input.on { border-color: var(--ink-s); }
-.pointer { position: absolute; z-index: 2; top: -1px; left: -2px; width: 22px; height: 22px; fill: var(--red); stroke: #fff; stroke-width: 1.5; }
-.ring { position: absolute; z-index: 1; top: -18px; left: -18px; width: 36px; height: 36px; border: 3px solid var(--red); border-radius: 50%; opacity: 0; }
+.hero { position: relative; min-height: 660px; padding: 88px var(--gutter) 72px; overflow: clip; }
+.hero h1 { max-width: 10em; color: var(--ink); font: 500 clamp(38px, 4.4vw, 60px)/1.1 var(--head); text-wrap: balance; }
+.hero > :not(.art) { position: relative; z-index: 2; }
+.hero .lead { max-width: 60ch; margin-top: 32px; text-wrap: pretty; }
+.hero .lead + .lead { max-width: 52ch; margin-top: 1.4em; color: var(--ink-2); }
+.hero .with { margin: 40px 0 0; }
+.hero .command { width: min(100%, 520px); margin-top: 18px; }
+.hero .go { display: inline-block; margin-top: 14px; padding: 9px 0; }
+.command { display: flex; justify-content: space-between; align-items: center; gap: 24px; width: 100%; min-height: 62px; padding: 14px 22px; border: 0; background: var(--box); text-align: left; transition: background .15s; }
+.command:hover { background: var(--lift); }
+.command code::before { content: "$ "; color: var(--red-text); }
+.copy { color: var(--ink-3); transition: color .15s; }
+.command:hover .copy, .copy:hover { color: var(--ink); }
+.copy.stamp, .command:hover .copy.stamp { color: var(--ground); }
 
-.steps { position: relative; height: 0; min-height: 100%; overflow-y: auto; scrollbar-width: thin; }
-.step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; width: 100%; padding: 6px 12px; border: 0; background: none; font-size: 15px; line-height: 1.5; text-align: left; transition: background .15s; }
-.step:hover { background: var(--box); }
-.step[aria-current] { background: var(--lift); }
-.step:focus-visible { outline-offset: -2px; }
-.step time { color: var(--ink-2); }
-.step span { overflow-wrap: anywhere; }
-.controls { display: flex; align-items: center; gap: 16px; padding-top: 14px; }
-.play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 2px; background: var(--red); transition: background .15s; }
-.play:hover { background: var(--red-deep); }
-.play svg { width: 20px; height: 20px; fill: #fff; }
-.clock { flex: none; color: var(--ink-2); }
-.track { position: relative; flex: 1; min-width: 0; height: 44px; }
-.track::before, .fill { content: ""; position: absolute; inset: 21px 0; background: #4a4743; }
+/* A page that breaks, drawn by break.js, with its line of time below. */
+.art { position: absolute; z-index: 1; right: var(--gutter); top: 0; bottom: 28px; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; width: min(48vw, 660px); }
+.pic { position: relative; }
+.pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.told { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0 2ch; }
+.told .hint { margin: 0; }
+.now { white-space: nowrap; }
+.halt { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); text-align: right; transition: color .15s; }
+.halt:hover { color: var(--ink); }
+.by-scroll { display: none; }
+/* The scrolling plays the visit, so the first screen stays until it is over: for as long as ::after is high. break.js asks the
+   same, and says in --top where it stays. A browser that does not know `scripting` plays the visit by itself. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 381px) {
+  .stays .hero { position: sticky; top: var(--top, 0px); }
+  .stays::after { content: ""; display: block; height: 150vh; height: 150svh; }
+  .stays :is(.by-hand, .halt) { display: none; }
+  .stays .by-scroll { display: inline; }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 381px) and (min-width: 1001px) {
+  .stays .hero { min-height: clamp(660px, 100svh - 120px, 900px); }
+}
+
+/* A title and a few words, beside the thing itself. */
+.band { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: 32px var(--gap); padding: 56px var(--gutter); scroll-margin-top: 0; }
+.rail p { margin-top: .8em; color: var(--ink-2); text-wrap: pretty; }
+.hint { margin-bottom: 1.4em; color: var(--ink-2); }
+.hint b { color: var(--ink); font-weight: 400; }
+.hint b::before { content: ""; display: inline-block; margin-right: .7ch; border: 4px solid transparent; border-left: 6px solid var(--red); border-right: 0; }
+
+.track { position: relative; flex: 1; min-width: 0; height: 48px; }
+.track::before, .fill { content: ""; position: absolute; inset: 23px 0; background: var(--line-lit); }
 .fill { background: var(--red); transform-origin: left; }
 .track i { position: absolute; top: 17px; width: 10px; height: 10px; margin-left: -5px; border: 2px solid var(--line-lit); border-radius: 50%; background: var(--ground); }
 .track i.error { top: 12px; width: 4px; height: 20px; margin-left: -2px; border: 0; border-radius: 0; background: var(--line-lit); }
