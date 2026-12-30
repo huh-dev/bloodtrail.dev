@@ -65,9 +65,9 @@ There is a complete app in [`examples/next`](examples/next).
 
 1. **Records the visit.** The recorder reads the page once, then sends only what changes, with the pointer, the scrolling and the clicks. It follows one browser tab. After 30 minutes without the visitor doing anything, the visit is over.
 2. **Masks what people type.** Every character becomes a star in their browser, before anything is sent.
-3. **Notices trouble.** It marks errors, and rage clicks: three clicks on the same thing within a second.
+3. **Notices trouble.** It marks errors, requests that failed, and rage clicks: three clicks on the same thing within a second.
 4. **Asks the visitor.** When something breaks, they can write what happened. You read it next to the replay.
-5. **Shows you the steps.** Everything the visitor did is on one row below the replay. A button pressed 19 times is one stop, with a mark for each press.
+5. **Shows you the steps.** Everything the visitor did is on one row below the replay. A button pressed 19 times is one stop, with a mark for each press. Click one that broke to see why: the request that failed, the error, and the code that led to it. One button copies it all for your coding agent.
 6. **Cleans up.** Visits are deleted after 14 days, and no more than 500 are kept. You can change both.
 
 ## Other apps
@@ -155,7 +155,8 @@ They live in a shadow root, so your styles and theirs do not mix. Recorded pages
 
 - Everything typed is masked before it is sent. The one exception is what a visitor writes in bloodtrail's own question: that is kept, with email addresses and long numbers taken out. In a replay you see where someone is typing and stars for the text. Numbers, dates, choices and sliders just say "hidden".
 - A recording shows when keys were pressed and how many characters there are, never which. For passwords and fields in `data-trail-mask` it shows only the length, once the visitor leaves the field.
-- Query strings and `#` parts are cut from page addresses and error messages, since they often carry tokens.
+- Query strings and `#` parts are cut from the addresses of pages and requests, error messages and stack traces, since they often carry tokens.
+- Of a request, only one that failed is noted: its method, address, status and how long it took. What was sent or answered, and the headers, are never read.
 - What is in a page but not shown on it is not sent: hidden fields, `<meta>` tags, the title, scripts and `onclick` handlers. They often carry tokens too.
 - **Text on the page is recorded unless you mark it.** `data-trail-mask` hides the text in an element, also in `title`, `alt` and the like, and `data-trail-block` leaves the element out. A page that repeats what someone types, such as a preview or a code editor that draws its own text, has it as text on the page, so mark that too.
 - Browsers that send Global Privacy Control are not recorded.

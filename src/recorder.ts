@@ -86,13 +86,14 @@ function label(el: Element): string {
 
 const idle = () => !!visit && Date.now() - visit.seen > IDLE;
 
-/** Notes one step. */
-function step(kind: StepKind, text: string) {
+/** Notes one step. Gives back whether it is something that broke. */
+function step(kind: StepKind, text: string, more?: Pick<Step, 'status' | 'took' | 'stack'>) {
   if (!visit || done || idle()) return;
-  const one = { at: Date.now(), kind, text: text.slice(0, kind === 'report' ? 500 : 300) }, bad = isBreak(one);
+  const one = { at: Date.now(), kind, text: text.slice(0, kind === 'report' ? 500 : 300), ...more }, bad = isBreak(one);
   steps.push(one);
   // What broke is sent at once, but a page that keeps breaking does not send a request for each. The server takes 2000 steps at a time.
   if (steps.length >= 1000 || (bad && Date.now() - rushed > 1000)) { rushed = Date.now(); void flush(); }
+  return bad;
 }
 
 // Asking the visitor
@@ -311,7 +312,7 @@ function record() {
   });
 }
 
-const fresh = (user = ''): Session => ({ id: hex(16), seen: Date.now(), user, asked: false });
+const fresh = (user = ''): Session => { failed = 0; stacks.clear(); return { id: hex(16), seen: Date.now(), user, asked: false }; };
 
 // Half an hour in which the visitor did nothing, or someone else signing in, is a new visit with a fresh picture of the page.
 function renew(user = visit?.user) {
@@ -340,6 +341,68 @@ function onClick(e: MouseEvent) {
   if (recent.length === 3 && recent.every(c => c.el === el) && e.timeStamp - recent[0]!.t < 1000) { step('rage', name); recent.length = 0; broke(); }
 }
 
+// The last stack for each message. The same one again is not sent again.
+const stacks = new Map<string, string>();
+/** The calls that led to an error, without its message and without queries: those can be private. */
+function stackOf(error: unknown, text: string) {
+  if (!(error instanceof Error)) return;
+  const stack = String(error.stack).replace(error.message, '').split('\n')
+    .filter(line => /^\s*(at .+|.*@\S+|\w+:\/\/\S+):\d+:\d+\)?$/.test(line)).slice(0, 12)
+    .map(line => line.trim().replace(/(:\/\/[^\s?#]+)[?#].*?(:\d+:\d+\)?)$/, '$1$2')).join('\n').slice(0, 4000);
+  if (!stack || stacks.get(text) === stack) return;
+  stacks.set(text, stack);
+  return { stack: stacks.size > 100 ? '' : stack };
+}
+
+let failed = 0, waiting = 0, left = 0;
+const leaving = () => { left = Date.now() + 10000; };
+/** Follows one request. What comes back is told how it ended: with a status, 0 for no answer, or nothing if it was called off. */
+function follow(method: string, address: unknown) {
+  const from = Date.now();
+  // Only while there is a request: some browsers do not keep a page to go back to when it listens for this.
+  if (!waiting++) addEventListener('beforeunload', leaving);
+  return (status?: number) => {
+    if (!--waiting) removeEventListener('beforeunload', leaving);
+    // A browser gives up what is under way when the visitor goes to another page.
+    if (status === undefined || (status ? status < 400 : closed || Date.now() < left)) return;
+    const to = bare(address as string);
+    // Only what begins as a path or as http. A page that keeps asking a server that is down does not have to tell every time.
+    if (!/^[/h]/.test(to) || to.startsWith(bare(endpoint) + '/') || ++failed > 100) return;
+    if (step('request', scrub(method + ' ' + to.replace(/[^/]+(@|%40)[^/]+/g, '[email]')), { status: status || (navigator.onLine ? 0 : -1), took: Date.now() - from })) broke();
+  };
+}
+
+function fault(message: unknown, error: unknown, where = '') {
+  const text = short(noQueries(tidy(message)), 240) + where;
+  step('error', text, stackOf(error, text));
+}
+
+/** Listens to the page's requests. They go out and come back as they would without this. */
+function requests() {
+  const ask = window.fetch;
+  window.fetch = function (this: unknown, ...args: Parameters<typeof fetch>) {
+    // An address has none of what a Request has.
+    const [input, init] = args, asked = input as Partial<Request> | undefined;
+    const end = follow(init?.method ?? asked?.method ?? 'GET', asked?.url ?? input);
+    // What is handed on settles the same way, so an error nobody catches is still reported as one.
+    return ask.apply(this as Window, args).then(
+      // An answer the page may not look into has no status either.
+      answer => { end(answer.status || undefined); return answer; },
+      // An app can call it off with a reason of its own. Out of time is not called off.
+      (error: unknown) => { end((init?.signal ?? asked?.signal)?.aborted && (error as Error | null)?.name !== 'TimeoutError' ? undefined : 0); throw error; },
+    );
+  };
+  const xhr = XMLHttpRequest.prototype, open = xhr.open;
+  xhr.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+    this.addEventListener('loadstart', () => {
+      const end = follow(args[0] as string, args[1]), over = new AbortController();
+      // Before the page hears of it: it can use the same one again right away, and then the status is gone.
+      for (const name of ['load', 'error', 'timeout', 'abort']) this.addEventListener(name, () => { over.abort(); end(name === 'abort' ? undefined : this.status); }, { capture: true, signal: over.signal });
+    }, { once: true });
+    return open.apply(this, args as Parameters<XMLHttpRequest['open']>);
+  };
+}
+
 let path = '';
 function moved() {
   const now = bare(location.href);
@@ -352,6 +415,7 @@ function moved() {
 function install() {
   if (installed) return;
   installed = true;
+  requests();
   for (const name of ['pushState', 'replaceState'] as const) {
     const was = history[name];
     history[name] = function (this: History, ...args: Parameters<History['pushState']>) { was.apply(this, args); moved(); };
@@ -363,14 +427,14 @@ function install() {
   addEventListener('error', e => {
     if (!e.message) return;
     const where = e.filename ? ' (' + bare(e.filename).split('/').pop() + ':' + e.lineno + ')' : '';
-    step('error', short(noQueries(tidy(e.message)), 240) + where);
+    fault(e.message, e.error, where);
     // Browsers report this one for layouts that work fine.
     if (!/^ResizeObserver loop/.test(e.message)) broke();
   });
   addEventListener('unhandledrejection', e => {
     const reason = e.reason as { message?: unknown; name?: unknown } | undefined;
     // An error in words says what kind it is too.
-    step('error', short(noQueries(tidy(reason instanceof Error ? reason : reason?.message ?? reason)), 240));
+    fault(reason instanceof Error ? reason : reason?.message ?? reason, reason);
     if (reason?.name !== 'AbortError') broke();
   });
   addEventListener('pagehide', () => { closed = true; leave(); });
