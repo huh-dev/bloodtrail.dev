@@ -1,6 +1,6 @@
 {
   "name": "bloodtrail",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Session replay for your own app: a recorder, a player, a dashboard and a small server handler. Recordings stay in your storage.",
   "license": "MIT",
   "homepage": "https://bloodtrail.dev",
