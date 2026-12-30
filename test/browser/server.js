@@ -34,6 +34,8 @@ export async function serve() {
         res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()));
         return;
       }
+      // Chrome asks for it by itself, and a 404 would be in the console.
+      if (url.pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
       // For the requests that go wrong. `slow` never answers.
       if (url.pathname.startsWith('/api/answers/')) {
         const how = url.pathname.split('/')[3];
