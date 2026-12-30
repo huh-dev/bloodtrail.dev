@@ -56,7 +56,7 @@ export function fileStorage(dir: string): Storage {
       if (!next) return;
       await mkdir(dir, { recursive: true });
       // The line break comes first, so half a line left by a crash cannot spoil this one.
-      await appendFile(batches(id), '\n' + JSON.stringify(next.batch), { mode: 0o600 });
+      if (next.batch) await appendFile(batches(id), '\n' + JSON.stringify(next.batch), { mode: 0o600 });
       await writeFile(about(id) + '.tmp', JSON.stringify(next.visit), { mode: 0o600 });
       await rename(about(id) + '.tmp', about(id));
     }),

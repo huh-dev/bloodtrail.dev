@@ -2,7 +2,7 @@ import type { Visit } from '../types.ts';
 import type { StoredBatch, StoredVisit } from './visits.ts';
 
 /** What `Storage.update` should save, or null to save nothing. */
-export type Change = (found: StoredVisit | null) => { visit: StoredVisit; batch: StoredBatch } | null;
+export type Change = (found: StoredVisit | null) => { visit: StoredVisit; batch: StoredBatch | null } | null;
 
 /**
  * Where recordings are kept. bloodtrail comes with `fileStorage` and `postgresStorage`; write your own
@@ -10,7 +10,8 @@ export type Change = (found: StoredVisit | null) => { visit: StoredVisit; batch:
  */
 export interface Storage {
   /**
-   * Finds a visit, hands it to `change`, and saves the visit and the batch that come back. Two updates of
+   * Finds a visit, hands it to `change`, and saves the visit that comes back, and the batch if there is one.
+   * Null saves nothing. Two updates of
    * the same visit must not overwrite each other: use a lock or a transaction, or call `change` again
    * with the newer visit.
    */

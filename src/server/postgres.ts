@@ -35,6 +35,10 @@ insert into bloodtrail_batches (visit_id, key, batch) select id, $6, $7 from sav
 on conflict (visit_id, key) do update set batch = excluded.batch
 returning key`;
 
+// The same without a batch. That is only ever a visit that is there already.
+const SAVE_VISIT = `
+update bloodtrail_visits set last = $2, version = version + 1, visit = $3, state = $4 where id = $1 and version = $5 returning id`;
+
 /** Keeps recordings in Postgres. Create the tables with `postgresSchema` first. */
 export function postgresStorage(query: Query): Storage {
   async function rows<T>(text: string, params: unknown[] = []): Promise<T[]> {
@@ -50,7 +54,8 @@ export function postgresStorage(query: Query): Storage {
         const next = change(row ? { visit: parse<Visit>(row.visit), ...parse<Omit<StoredVisit, 'visit'>>(row.state) } : null);
         if (!next) return;
         const { visit, ...state } = next.visit;
-        const saved = await rows(SAVE, [id, visit.last, JSON.stringify(visit), JSON.stringify(state), row?.version ?? 0, next.batch.key, JSON.stringify(next.batch)]);
+        const about = [id, visit.last, JSON.stringify(visit), JSON.stringify(state), row?.version ?? 0];
+        const saved = next.batch ? await rows(SAVE, [...about, next.batch.key, JSON.stringify(next.batch)]) : await rows(SAVE_VISIT, about);
         if (saved.length) return;
       }
       throw new Error('bloodtrail: too many saves of one visit at the same time');
