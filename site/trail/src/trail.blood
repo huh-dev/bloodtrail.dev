@@ -1,0 +1,231 @@
+// The picture at the top of the front page: one visit's pointer path, engraved with fine lines.
+// JS owns the memory, the clock and the hand. The same visit always draws the same trail.
+namespace trail
+
+@overflow(wrap) fn hash(n: u32) -> f32 {
+    let a = n * 374761393u32 + 668265263u32
+    let b = (a ^ (a >> 13u32)) * 1274126177u32
+    let c = b ^ (b >> 16u32)
+    (c & 65535u32).to_f32() / 65535.0f32
+}
+
+// Smooth value noise, -1..1.
+@overflow(wrap) fn noise(x: f32, seed: u32) -> f32 {
+    let base = (x + 4096.0f32).floor()
+    let f = x + 4096.0f32 - base
+    let i = base.to_u32() + seed * 7919u32
+    let u = f * f * (3.0f32 - 2.0f32 * f)
+    let a = hash(i)
+    let b = hash(i + 1u32)
+    (a + (b - a) * u) * 2.0f32 - 1.0f32
+}
+
+fn pack(r: f32, g: f32, b: f32, a: f32) -> u32 {
+    let ri = std.f32.clamp(r, 0.0f32, 255.0f32).to_u32()
+    let gi = std.f32.clamp(g, 0.0f32, 255.0f32).to_u32()
+    let bi = std.f32.clamp(b, 0.0f32, 255.0f32).to_u32()
+    let ai = std.f32.clamp(a * 255.0f32, 0.0f32, 255.0f32).to_u32()
+    ri | (gi << 8u32) | (bi << 16u32) | (ai << 24u32)
+}
+
+// path holds five numbers a sample: x, y, width, twist, ink.
+
+@export("strands") pub fn strands(mut acc: [f32], mut when: [f32], w: u32, path: [f32], from: u32, to: u32) {
+    let ww = w.to_u64()
+    let rows = acc.len() / ww
+    let samples = path.len() / 5u64
+    let right = (ww - 2).to_f32()
+    let bottom = (rows - 2).to_f32()
+    let s = from
+    while s < to {
+        let a = hash(s * 3u32 + 11u32) * std.f32.TAU
+        let shell = 0.55f32 + hash(s * 3u32 + 12u32).sqrt() * 0.45f32
+        let stray = hash(s * 3u32 + 13u32)
+        let group = (hash(s * 3u32 + 14u32) * 23.0f32).to_u32()
+        // A few strands leave the bundle and end in thin branches.
+        let leaves = stray > 0.86f32
+        let begin = (hash(s + 70001u32) * samples.to_f32() * 0.92f32).to_u64()
+        let long = if leaves { 26u64 + (hash(s + 80001u32) * 70.0f32).to_u64() } else { 60u64 + (hash(s + 80001u32) * samples.to_f32() * 0.6f32).to_u64() }
+        let side = if hash(s + 90001u32) > 0.5f32 { 1.0f32 } else { 0.0f32 - 1.0f32 }
+        let end = std.num.min(begin + long, samples - 1u64)
+        let i = begin
+        let px = 0.0f32
+        let py = 0.0f32
+        while i < end {
+            let o = i * 5u64
+            let x = path[o]
+            let y = path[o + 1]
+            let tx = path[o + 5] - x
+            let ty = path[o + 6] - y
+            let tl = std.f32.max((tx * tx + ty * ty).sqrt(), 0.001f32)
+            let u = i.to_f32() / samples.to_f32()
+            let gone = (i - begin).to_f32() / long.to_f32()
+            let fold = noise(u * 46.0f32, 3u32) * 1.6f32 + noise(u * 120.0f32, 4u32 + group % 5u32) * 0.55f32
+            let turn = a + path[o + 3] + fold
+            let depth = turn.cos()
+            let out = path[o + 2] * (shell + noise(u * 90.0f32, 40u32 + group) * 0.3f32) * turn.sin()
+            let away = if leaves { side * gone * gone * (50.0f32 + stray * 130.0f32) + noise(u * 230.0f32, s) * 14.0f32 * gone } else { noise(u * 260.0f32, 200u32 + s % 97u32) * 2.4f32 }
+            let nx = x - ty / tl * (out + away)
+            let ny = y + tx / tl * (out + away)
+            if i > begin {
+                let dx = nx - px
+                let dy = ny - py
+                let dist = (dx * dx + dy * dy).sqrt()
+                if dist < 60.0f32 {
+                    let n = (dist * 1.2f32).to_u64() + 1u64
+                    let ink = (0.12f32 + (depth + 1.0f32) * (depth + 1.0f32) * 0.36f32) * (if leaves { 2.3f32 * (1.0f32 - gone * 0.55f32) } else { 0.62f32 }) * path[o + 4] * dist / n.to_f32()
+                    let k: u64 = 0
+                    while k < n {
+                        let f = k.to_f32() / n.to_f32()
+                        let qx = px + dx * f
+                        let qy = py + dy * f
+                        if qx > 1.0f32 && qy > 1.0f32 && qx < right && qy < bottom {
+                            let ix = qx.to_u64()
+                            let iy = qy.to_u64()
+                            let fx = qx - ix.to_f32()
+                            let fy = qy - iy.to_f32()
+                            let at = iy * ww + ix
+                            acc[at] = acc[at] + ink * (1.0f32 - fx) * (1.0f32 - fy)
+                            acc[at + 1] = acc[at + 1] + ink * fx * (1.0f32 - fy)
+                            acc[at + ww] = acc[at + ww] + ink * (1.0f32 - fx) * fy
+                            acc[at + ww + 1] = acc[at + ww + 1] + ink * fx * fy
+                            when[at] = u
+                            when[at + 1] = u
+                            if when[at + ww] == 0.0f32 { when[at + ww] = u }
+                            if when[at + ww + 1] == 0.0f32 { when[at + ww + 1] = u }
+                        }
+                        k = k + 1
+                    }
+                }
+            }
+            px = nx
+            py = ny
+            i = i + 1
+        }
+        s = s + 1u32
+    }
+}
+
+// The strands give way to a hand. field is a grid of knots, CELL pixels apart, side knots a row.
+// Each knot holds four numbers: how far it is pulled in x and y, and how fast it moves.
+const CELL: u64 = 20
+const REACH: f32 = 44.0f32
+
+// A stroke at x, y pulls the knots within radius along by dx, dy.
+@export("comb") pub fn comb(mut field: [f32], side: u32, x: f32, y: f32, dx: f32, dy: f32, radius: f32) {
+    let row = side.to_u64()
+    let i: u64 = 0
+    while i < field.len() / 4u64 {
+        let kx = ((i % row) * CELL).to_f32() - x
+        let ky = ((i / row) * CELL).to_f32() - y
+        let near = 1.0f32 - (kx * kx + ky * ky) / (radius * radius)
+        if near > 0.0f32 {
+            let o = i * 4u64
+            let px = field[o] + dx * near * near
+            let py = field[o + 1] + dy * near * near
+            let far = std.f32.max(1.0f32, (px * px + py * py).sqrt() / REACH)
+            field[o] = px / far
+            field[o + 1] = py / far
+        }
+        i = i + 1
+    }
+}
+
+// The knots spring back. Returns how much still moves, 0 when all is at rest.
+@export("settle") pub fn settle(mut field: [f32], dt: f32) -> f32 {
+    let most = 0.0f32
+    let o: u64 = 0
+    while o < field.len() {
+        let vx = field[o + 2] - (field[o] * 70.0f32 + field[o + 2] * 6.0f32) * dt
+        let vy = field[o + 3] - (field[o + 1] * 70.0f32 + field[o + 3] * 6.0f32) * dt
+        let px = field[o] + vx * dt
+        let py = field[o + 1] + vy * dt
+        let left = std.f32.max(px.abs() + py.abs(), (vx.abs() + vy.abs()) * 0.1f32)
+        if left < 0.05f32 {
+            field[o] = 0.0f32
+            field[o + 1] = 0.0f32
+            field[o + 2] = 0.0f32
+            field[o + 3] = 0.0f32
+        } else {
+            field[o] = px
+            field[o + 1] = py
+            field[o + 2] = vx
+            field[o + 3] = vy
+            most = std.f32.max(most, left)
+        }
+        o = o + 4
+    }
+    most
+}
+
+@inline fn shade(a: f32, at: f32, head: f32, rest: f32) -> u32 {
+    if a > 0.004f32 {
+        let back = head - at
+        let near = std.f32.max(0.0f32, 1.0f32 - back.abs() * 26.0f32)
+        let seen = std.f32.clamp(back * 90.0f32 + 0.5f32, 0.0f32, 1.0f32)
+        let tone = a / (a + 1.5f32)
+        let t2 = tone * tone
+        let hot = near * near * seen * tone
+        let live = rest + (1.0f32 - rest) * seen
+        let alpha = std.f32.clamp(tone * 1.75f32 * live, 0.0f32, 1.0f32)
+        pack(110.0f32 + tone * 150.0f32 + hot * 70.0f32, 4.0f32 + t2 * t2 * 105.0f32 + hot * 170.0f32, 20.0f32 + t2 * 62.0f32 + hot * 140.0f32, alpha)
+    } else {
+        0u32
+    }
+}
+
+// Ink to pixels. Only what the visit has reached is lit, with a pulse where it is now.
+// w is a whole number of cells. Cells nobody has touched are copied straight.
+@export("develop") pub fn develop(acc: [f32], when: [f32], mut out: [u32], w: u32, field: [f32], head: f32, rest: f32) {
+    let ww = w.to_u64()
+    let cells = ww / CELL
+    let row = cells + 1u64
+    let last = (ww - 2u64).to_f32()
+    let cy: u64 = 0
+    while cy < cells {
+        let cx: u64 = 0
+        while cx < cells {
+            let a = (cy * row + cx) * 4u64
+            let b = a + 4u64
+            let c = a + row * 4u64
+            let d = c + 4u64
+            let pulled = field[a].abs() + field[a + 1].abs() + field[b].abs() + field[b + 1].abs() + field[c].abs() + field[c + 1].abs() + field[d].abs() + field[d + 1].abs()
+            let y: u64 = 0
+            while y < CELL {
+                let at = (cy * CELL + y) * ww + cx * CELL
+                let x: u64 = 0
+                if pulled == 0.0f32 {
+                    while x < CELL {
+                        out[at + x] = shade(acc[at + x], when[at + x], head, rest)
+                        x = x + 1
+                    }
+                } else {
+                    let v = y.to_f32() / CELL.to_f32()
+                    let lx = field[a] + (field[c] - field[a]) * v
+                    let ly = field[a + 1] + (field[c + 1] - field[a + 1]) * v
+                    let rx = field[b] + (field[d] - field[b]) * v
+                    let ry = field[b + 1] + (field[d + 1] - field[b + 1]) * v
+                    while x < CELL {
+                        let h = x.to_f32() / CELL.to_f32()
+                        let sx = std.f32.clamp((cx * CELL + x).to_f32() - lx - (rx - lx) * h, 0.0f32, last)
+                        let sy = std.f32.clamp((cy * CELL + y).to_f32() - ly - (ry - ly) * h, 0.0f32, last)
+                        let ix = sx.to_u64()
+                        let iy = sy.to_u64()
+                        let fx = sx - ix.to_f32()
+                        let fy = sy - iy.to_f32()
+                        let from = iy * ww + ix
+                        let top = acc[from] + (acc[from + 1] - acc[from]) * fx
+                        let low = acc[from + ww] + (acc[from + ww + 1] - acc[from + ww]) * fx
+                        // The time comes from the pixel with ink in it, not from an empty one beside it.
+                        let time = std.f32.max(std.f32.max(when[from], when[from + 1]), std.f32.max(when[from + ww], when[from + ww + 1]))
+                        out[at + x] = shade(top + (low - top) * fy, time, head, rest)
+                        x = x + 1
+                    }
+                }
+                y = y + 1
+            }
+            cx = cx + 1
+        }
+        cy = cy + 1
+    }
+}
