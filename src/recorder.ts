@@ -4,7 +4,10 @@
  * Anything private has to be masked here, before it leaves the browser: what people type always is, and
  * `data-trail-mask` and `data-trail-block` hide the rest.
  */
+import { isBreak } from './broke.ts';
 import type { Step, StepKind } from './types.ts';
+import { watch, type Watch, type Watched } from './watch.ts';
+import { PICTURE } from './wire.ts';
 
 export interface RecorderOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
@@ -18,32 +21,36 @@ export interface RecorderOptions {
   ask?: boolean;
 }
 
+/** `seen` is when the visitor last did something. What the page does by itself is not activity. */
 interface Session { id: string; seen: number; user: string; asked: boolean }
-interface Saved extends Session { done?: boolean; outbox?: string[] }
+/** `open` while a page is using it. A copied tab comes with a copy of this, and is a visit of its own. */
+interface Saved extends Session { done?: boolean; outbox?: string[]; open?: boolean }
 
 const STORE = 'bloodtrail', IDLE = 30 * 60e3, EVERY = 4000, BEACON = 60000, HEAVY = 3e6;
-/** rrweb's number for a change of adopted stylesheets. */
-const ADOPTED = 15;
 const PRIVATE = '[data-trail-mask],[data-trail-block]';
+// Where three quick clicks select the text, or count up a number.
+const TEXTS = 'textarea,input:not([type=button],[type=submit],[type=reset],[type=image],[type=checkbox],[type=radio])';
 
 let endpoint = '', asks = true, page = '', installed = false;
-let visit: Session | null = null, done = false;
-let rrweb: typeof import('@rrweb/record').record | null = null, stopRrweb: (() => void) | undefined, timer: ReturnType<typeof setInterval> | undefined;
-let batches = 0, sending = false, steps: Step[] = [], events: string[] = [], size = 0;
+let visit: Session | null = null, done = false, closed = false;
+let watching: Watch | undefined, timer: ReturnType<typeof setInterval> | undefined;
+let batches = 0, sending = false, steps: Step[] = [], events: string[] = [], size = 0, rushed = 0;
 // Batches the server has not confirmed. They follow the visitor to the next page.
 let outbox: string[] = [];
 // The size of the batch on its way, if it gets there even when the page closes.
 let flying = 0;
+// Batches on their way since the page was hidden. Hiding and closing are told apart, and closing does both.
+const parting = new Set<string>();
 // What the visitor last did, to tell a break they noticed from one in the background.
 let acted = -Infinity, askSoon: ReturnType<typeof setTimeout> | undefined;
 let asking: { host: HTMLElement; field: HTMLTextAreaElement; back: Element | null } | null = null;
 
 const hex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 const load = (): Saved | null => { try { return JSON.parse(sessionStorage.getItem(STORE)!) as Saved | null; } catch { return null; } };
-const save = (more?: Partial<Saved>) => { try { sessionStorage.setItem(STORE, JSON.stringify({ ...visit, ...more })); } catch { /* full or blocked: the visit just ends with this page */ } };
+const save = (more?: Partial<Saved>) => { try { sessionStorage.setItem(STORE, JSON.stringify({ ...visit, open: !closed, ...more })); return true; } catch { return false; /* full or blocked: the visit just ends with this page */ } };
 
 // Addresses often carry tokens and emails after ? and #.
-const bare = (url: string) => { try { const u = new URL(url, location.href); return u.origin === location.origin ? u.pathname : u.origin + u.pathname; } catch { return ''; } };
+const bare = (url: string) => { try { const u = new URL(url, document.baseURI); return u.origin === location.origin ? u.pathname : u.origin + u.pathname; } catch { return ''; } };
 const tidy = (text: unknown) => String(text ?? '').replace(/\s+/g, ' ').trim();
 const noQueries = (text: string) => text.replace(/(https?:\/\/[^\s?#)"']+)[?#][^\s)"':]*/g, '$1');
 const short = (text: string, n = 60) => text.length > n ? text.slice(0, n - 1) + '…' : text;
@@ -77,10 +84,15 @@ function label(el: Element): string {
   return short(tidy((el as HTMLElement).innerText)) || el.tagName.toLowerCase();
 }
 
+const idle = () => !!visit && Date.now() - visit.seen > IDLE;
+
+/** Notes one step. */
 function step(kind: StepKind, text: string) {
-  if (!visit || done) return;
-  steps.push({ at: Date.now(), kind, text: text.slice(0, kind === 'report' ? 500 : 300) });
-  if (kind === 'error') void flush();
+  if (!visit || done || idle()) return;
+  const one = { at: Date.now(), kind, text: text.slice(0, kind === 'report' ? 500 : 300) }, bad = isBreak(one);
+  steps.push(one);
+  // What broke is sent at once, but a page that keeps breaking does not send a request for each. The server takes 2000 steps at a time.
+  if (steps.length >= 1000 || (bad && Date.now() - rushed > 1000)) { rushed = Date.now(); void flush(); }
 }
 
 // Asking the visitor
@@ -107,7 +119,7 @@ const ASK_CSS = `
   @media (prefers-reduced-motion: reduce) { form { animation: none; } button { transition: none; } }`;
 const ASK_HTML = `<form novalidate data-trail-block aria-labelledby="q">
   <div class="head"><label for="t" id="q">Did something go wrong?</label><button type="button" class="close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button></div>
-  <textarea id="t" class="rr-ignore" rows="3" maxlength="500" aria-describedby="n s" placeholder="What were you trying to do?"></textarea>
+  <textarea id="t" rows="3" maxlength="500" aria-describedby="n s" placeholder="What were you trying to do?"></textarea>
   <p id="n">Sent with a recording of this visit, so it can be fixed. Leave out passwords and card numbers.</p>
   <p role="status" id="s"></p>
   <button type="submit">Send</button>
@@ -198,7 +210,6 @@ function pack() {
   const head = { visit: visit.id, key: page + '-' + ++batches, user: visit.user, browser: browser(), width: innerWidth, steps };
   outbox.push([JSON.stringify(head), ...events].join('\n'));
   steps = []; events = []; size = 0;
-  visit.seen = Date.now();
   save();
 }
 
@@ -218,7 +229,9 @@ async function flush() {
   if (sending) return;
   sending = true;
   while (outbox.length && !done) {
-    const body = outbox[0]!, small = await squeeze(body);
+    const body = outbox[0]!;
+    if (parting.has(body)) break;
+    const small = await squeeze(body);
     // Recording can have stopped meanwhile, and then nothing more may be sent.
     if (outbox[0] !== body) continue;
     const mine: Session | null = visit, bytes = typeof small === 'string' ? small.length : small.byteLength;
@@ -228,7 +241,7 @@ async function flush() {
     flying = 0;
     // Refused for good, unless a new visit has started meanwhile.
     if ([401, 403, 404, 405, 413].includes(status) && visit === mine) {
-      if (status !== 413) console.warn(`bloodtrail: ${endpoint}/trail answered ${status}, so this visit is not recorded. Check that the handler is mounted there${status === 403 ? ' and that this site is in `origins`' : ''}.`);
+      console.warn(`bloodtrail: ${endpoint}/trail answered ${status}, so this visit is not recorded${status === 413 ? ' any further. It is over `maxVisitBytes`, or this page is too large to send.' : `. Check that the handler is mounted there${status === 403 ? ' and that this site is in `origins`' : ''}.`}`);
       end();
       break;
     }
@@ -244,6 +257,8 @@ async function flush() {
 
 function leave() {
   if (done || !visit) return;
+  // What was typed in a password is told now, since the field is never left.
+  watching?.settle();
   pack();
   // Whatever is not confirmed is sent again from the next page. The server ignores repeats.
   save({ outbox });
@@ -252,7 +267,9 @@ function leave() {
   for (const [i, body] of outbox.entries()) {
     if (body.length > room || (i === 0 && flying)) continue;
     room -= body.length;
-    post(body, true).catch(() => {});
+    if (parting.has(body)) continue;
+    parting.add(body);
+    post(body, true).then(r => { if (r.ok) outbox = outbox.filter(b => b !== body); }, () => {}).finally(() => parting.delete(body));
   }
 }
 
@@ -264,41 +281,39 @@ function end() {
   save({ done: true });
 }
 function halt() {
-  stopRrweb?.(); stopRrweb = undefined;
+  watching?.stop(); watching = undefined;
   clearInterval(timer);
   steps = []; events = []; outbox = []; size = 0;
 }
 
 // Recording
 
+function keep(event: Watched) {
+  const line = JSON.stringify(event);
+  // The server takes only so much at a time.
+  if (events.length && size + line.length > HEAVY) pack();
+  events.push(line);
+  size += line.length;
+  if (event.type === PICTURE || size > HEAVY) queueMicrotask(flush);
+}
+
+/** Takes a picture of the page and follows it from there. */
 function record() {
-  stopRrweb?.();
-  stopRrweb = undefined;
-  if (!rrweb || !visit || done) return;
-  stopRrweb = rrweb({
-    emit(event) {
-      if (done || !visit) return;
-      if (Date.now() - visit.seen > IDLE) return renew();
-      const e = event as { type: number; data: { href?: string; source?: number; id?: number } };
-      // rrweb sends the stylesheets of a component that is left out, such as our own player.
-      if (e.type === 3 && e.data.source === ADOPTED && e.data.id && (rrweb?.mirror.getNode(e.data.id) as Element | null)?.closest?.('[data-trail-block]')) return;
-      if (e.type === 4 && e.data.href) e.data.href = bare(e.data.href);
-      const line = JSON.stringify(event);
-      events.push(line);
-      size += line.length;
-      if (e.type === 2 || size > HEAVY) queueMicrotask(flush);
-    },
-    maskAllInputs: true,
-    maskTextSelector: '[data-trail-mask],[data-trail-mask] *,[contenteditable]:not([contenteditable="false"]),[contenteditable]:not([contenteditable="false"]) *',
-    blockSelector: '[data-trail-block]',
-    slimDOMOptions: { script: true, comment: true },
-    sampling: { mousemove: 100, scroll: 150, input: 'last' },
+  watching?.stop();
+  watching = undefined;
+  if (!visit || done) return;
+  watching = watch(event => {
+    // Nobody is there: nothing is kept until they are back, and then there is a new picture.
+    if (!done && visit && !idle()) keep(event);
+  }, () => {
+    if (done || !visit) return;
+    if (idle()) renew(); else visit.seen = Date.now();
   });
 }
 
 const fresh = (user = ''): Session => ({ id: hex(16), seen: Date.now(), user, asked: false });
 
-// Half an hour without anything, or someone else signing in, is a new visit with a fresh picture of the page.
+// Half an hour in which the visitor did nothing, or someone else signing in, is a new visit with a fresh picture of the page.
 function renew(user = visit?.user) {
   pack(); void flush();
   hush();
@@ -319,6 +334,7 @@ function onClick(e: MouseEvent) {
   const hidden = path.some(n => n instanceof Element && n.matches(PRIVATE));
   const name = hidden ? 'something hidden' : el === document.documentElement || el === document.body ? 'the page' : label(el);
   step('click', name);
+  if (el.matches(TEXTS) || (el as HTMLElement).isContentEditable) return;
   recent.push({ el, t: e.timeStamp });
   if (recent.length > 3) recent.shift();
   if (recent.length === 3 && recent.every(c => c.el === el) && e.timeStamp - recent[0]!.t < 1000) { step('rage', name); recent.length = 0; broke(); }
@@ -353,13 +369,14 @@ function install() {
   });
   addEventListener('unhandledrejection', e => {
     const reason = e.reason as { message?: unknown; name?: unknown } | undefined;
-    step('error', short(noQueries(tidy(reason?.message ?? reason)), 240));
+    // An error in words says what kind it is too.
+    step('error', short(noQueries(tidy(reason instanceof Error ? reason : reason?.message ?? reason)), 240));
     if (reason?.name !== 'AbortError') broke();
   });
-  addEventListener('pagehide', leave);
+  addEventListener('pagehide', () => { closed = true; leave(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
   // Back from the browser's page cache: carry on.
-  addEventListener('pageshow', e => { if (e.persisted && visit && !done) { step('page', path); record(); } });
+  addEventListener('pageshow', e => { closed = false; if (e.persisted && visit && !done) { save(); step('page', path); record(); } });
 }
 
 /**
@@ -376,23 +393,22 @@ export function start(options: RecorderOptions = {}): void {
   // The server refused this visit.
   if (recentVisit?.done) return;
   const user = options.user === undefined ? undefined : nameOf(options.user);
-  const same = recentVisit && /^[0-9a-f]{32}$/.test(recentVisit.id) && (user === undefined || !recentVisit.user || recentVisit.user === user) ? recentVisit : null;
+  const same = recentVisit && !recentVisit.open && /^[0-9a-f]{32}$/.test(recentVisit.id) && (user === undefined || !recentVisit.user || recentVisit.user === user) ? recentVisit : null;
   page = hex(4); batches = 0; done = false;
-  visit = same ? { id: same.id, seen: Date.now(), user: user ?? same.user ?? '', asked: !!same.asked } : fresh(user);
+  visit = same ? { id: same.id, seen: Date.now(), user: user ?? same.user ?? '', asked: !!same.asked } : fresh(user ?? recentVisit?.user);
   outbox = Array.isArray(old?.outbox) ? old.outbox : [];
   save();
   install();
   path = bare(location.href);
   step('page', path);
   timer = setInterval(flush, EVERY);
-  void begin();
+  begin();
 }
 
-async function begin() {
-  // Loaded only when it is needed, so it does not hold up the app.
-  try { rrweb ??= (await import('@rrweb/record')).record; } catch { console.warn('bloodtrail: the recorder could not be loaded. Steps are kept, but there will be no picture.'); return; }
-  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
-  if (visit && !stopRrweb) record();
+/** The picture is taken when the whole page is there. */
+function begin() {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin, { once: true });
+  else if (visit && !watching) record();
 }
 
 /**

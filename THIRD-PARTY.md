@@ -1,6 +1,6 @@
 # Third-party code
 
-bloodtrail records and replays with [rrweb](https://github.com/rrweb-io/rrweb). The files in `dist/browser` contain a copy of it, and the player contains its replay stylesheet.
+bloodtrail plays recordings with [rrweb](https://github.com/rrweb-io/rrweb). The player in `dist/browser` contains a copy of it. The recorder does not.
 
 ```
 MIT License
