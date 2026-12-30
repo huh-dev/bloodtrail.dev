@@ -27,9 +27,15 @@ start();
 <script>
 const sum = JSON.parse(sessionStorage.getItem('basket') ?? '[]').reduce((a, b) => a + b, 0);
 document.getElementById('total').textContent = '€' + sum.toFixed(2);
-const payment = {};
-// The bug to find: nobody ever set payment.card.
-document.getElementById('pay').addEventListener('click', () => { payment.card.charge(sum); });
+async function pay() {
+  const reply = await fetch('/api/pay', { method: 'POST', body: JSON.stringify({ sum }) });
+  showReceipt(await reply.json());
+}
+// The bug to find: the server answers with an error, and nobody looks. There is no receipt in it.
+function showReceipt(answer) {
+  document.getElementById('total').textContent = 'paid, receipt ' + answer.receipt.number;
+}
+document.getElementById('pay').addEventListener('click', () => pay());
 </script>
 </body>
 </html>

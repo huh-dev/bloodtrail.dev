@@ -21,6 +21,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
+  // Broken on purpose, so there is something to find in the dashboard.
+  if (pathname === '/api/pay') { res.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"the bank did not answer"}'); return; }
   if (pathname.startsWith('/api/bloodtrail/')) return replay(req, res);
   const script = pathname.match(/^\/bloodtrail\/([\w-]+\.js)$/)?.[1];
   const file = script ? here('../../dist/browser/' + script) : PAGES[pathname] && here('public/' + PAGES[pathname]);
