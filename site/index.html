@@ -144,14 +144,64 @@
     </div>
   </section>
 
-  <section class="band" id="rage" aria-labelledby="h-rage">
+  <section class="band" id="install" aria-labelledby="h-install">
     <div class="rail">
-      <h2 id="h-rage">rage clicks</h2>
-      <p>three clicks on the same thing within a second get their own mark in the list.</p>
+      <h2 id="h-install">Recordings in your own storage</h2>
+      <p>files on your server, or rows in your Postgres. deleted after 14 days, unless you change it.</p>
+      <p><a class="go" href="docs/">read the docs</a></p>
     </div>
     <div>
-      <p class="say">a button that does nothing. <b>click it three times, fast.</b></p>
-      <p class="try"><button class="button" id="hit">Pay now</button><span class="dim" id="hits" role="status">0 clicks</span></p>
+      <p class="hint">a folder on your own server. <b id="drawer-hint">pull it open.</b></p>
+      <!-- Drawn by drawer.js. -->
+      <div class="drawer" id="drawer"><canvas aria-hidden="true"></canvas><svg aria-hidden="true"></svg><button id="pull" aria-expanded="false" aria-describedby="drawer-keys" aria-label="The drawer with the visits"></button></div>
+      <p class="said" id="drawer-keys">The arrow keys go through the visits.</p>
+      <p class="says" id="drawer-says" role="status">closed.</p>
+      <details class="how">
+        <summary>the code for it</summary>
+        <!-- Where each file goes in a Next.js app. drawer.js shows the one that is picked. -->
+        <div class="yard">
+          <ul class="tree" id="tree" aria-label="The files in your app">
+            <li>app/<ul>
+              <li>(shop)/<ul><li><button aria-pressed="false" aria-controls="file-recorder" aria-label="app/(shop)/layout.tsx">layout.tsx</button></li></ul></li>
+              <li>admin/visits/<ul><li><button aria-pressed="false" aria-controls="file-dashboard" aria-label="app/admin/visits/page.tsx">page.tsx</button> optional</li></ul></li>
+              <li>api/bloodtrail/<ul><li>[...path]/<ul><li><button aria-pressed="false" aria-controls="file-route" aria-label="app/api/bloodtrail/[...path]/route.ts">route.ts</button></li></ul></li></ul></li>
+            </ul></li>
+            <li>lib/<ul><li><button aria-pressed="true" aria-controls="file-storage" aria-label="lib/bloodtrail.ts">bloodtrail.ts</button></li></ul></li>
+            <li><button aria-pressed="false" aria-controls="file-data" aria-label="data/">data/</button></li>
+          </ul>
+          <div class="deck">
+            <figure class="sample on" id="file-storage"><figcaption><b>lib/bloodtrail.ts</b> where recordings go, and who may watch them.</figcaption><pre tabindex="0"><code>import { createBloodtrail, fileStorage } from 'bloodtrail/server';
+import { getSession } from '@/lib/session'; <i>// yours</i>
+
+export const trail = createBloodtrail({
+  storage: fileStorage('data'),
+  authorize: async () =&gt; (await getSession())?.role === 'admin',
+});</code></pre></figure>
+            <figure class="sample" id="file-route"><figcaption><b>app/api/bloodtrail/[...path]/route.ts</b> takes recordings in, and hands them to the player.</figcaption><pre tabindex="0"><code>import { trail } from '@/lib/bloodtrail';
+
+export const GET = trail.handler;
+export const POST = trail.handler;
+export const PATCH = trail.handler;
+export const DELETE = trail.handler;</code></pre></figure>
+            <figure class="sample" id="file-recorder"><figcaption><b>app/(shop)/layout.tsx</b> records the pages inside this layout.</figcaption><pre tabindex="0"><code>import { BloodtrailRecorder } from 'bloodtrail/react';
+import { getSession } from '@/lib/session'; <i>// yours</i>
+
+export default async function Layout({ children }) {
+  const session = await getSession();
+  return &lt;&gt;
+    &lt;BloodtrailRecorder user={session?.userId ?? null} /&gt;
+    {children}
+  &lt;/&gt;;
+}</code></pre></figure>
+            <figure class="sample" id="file-dashboard"><figcaption><b>app/admin/visits/page.tsx</b> optional: only if you want our dashboard.</figcaption><pre tabindex="0"><code>import { ReplayDashboard } from 'bloodtrail/react';
+
+export default function Visits() {
+  return &lt;ReplayDashboard style={{ height: '100dvh' }} /&gt;;
+}</code></pre></figure>
+            <figure class="sample" id="file-data"><figcaption><b>data/</b> made by the first visit. keep it out of git.</figcaption><dl class="parts"><dt>&lt;id&gt;.json</dt><dd>about the visit: when, who, and what went wrong.</dd><dt>&lt;id&gt;.ndjson</dt><dd>the replay.</dd></dl></figure>
+          </div>
+        </div>
+      </details>
     </div>
   </section>
 
