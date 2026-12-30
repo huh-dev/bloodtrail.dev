@@ -106,6 +106,33 @@ test('the list says from when on every visit is there', async () => {
   assert.deepEqual([wholeSince(visits('...'), 4), wholeSince(visits('.x..xx'), 6), wholeSince(visits('..xxxx'), 6), wholeSince(visits('xxxx'), 4), wholeSince([], 0)], [0, 97, 98, 99, 0]);
 });
 
+test('a visit says how much of it can be played', async () => {
+  const { send, list, read } = app(fileStorage(await folder())), replay = async (id = ID) => (await list()).find(v => v.id === id)!.replay;
+  // Its steps, then a moment, then steps again, also from a page that records all of it.
+  await send(batch('a1', { events: [], partial: true }));
+  assert.equal(await replay(), 'none');
+  await send(batch('a2', { partial: true }));
+  assert.equal(await replay(), 'moments');
+  await send(batch('a3', { events: [], partial: true })); await send(batch('a4'));
+  assert.equal(await replay(), 'moments');
+  assert.equal((await read()).visit.replay, 'moments');
+  // Whole at first.
+  await send(batch('b1', { visit: OTHER }));
+  assert.equal(await replay(OTHER), undefined);
+  await send(batch('b2', { visit: OTHER, events: [], partial: true }));
+  assert.equal(await replay(OTHER), 'moments');
+});
+
+test('a moment the app named is a step, no problem, and keeps the visit when there is no room for all', async () => {
+  const { send, list, trail } = app(fileStorage(await folder()), { maxVisits: 2 }), id = (c: string) => c.repeat(32);
+  const named = [{ at: 1000, kind: 'page', text: '/' }, { at: 1500, kind: 'moment', text: 'Payment declined' }];
+  for (const [i, c] of [...'abcd'].entries()) { await send(batch('x', { visit: id(c), steps: i ? named.slice(0, 1) : named })); await new Promise(done => setTimeout(done, 3)); }
+  await trail.sweep();
+  const left = await list();
+  assert.deepEqual(left.map(v => v.id[0]), ['d', 'a']);
+  assert.deepEqual([left[1]!.errors, left[1]!.marks], [0, [{ at: 1000, kind: 'page' }, { at: 1500, kind: 'moment' }]]);
+});
+
 test('a storage that fails gives a 500, not a crash', async t => {
   const log = t.mock.method(console, 'error', () => {});
   const { send } = app({ update: () => Promise.reject(new Error('disk full')) } as unknown as Storage);

@@ -7,8 +7,8 @@ import { createBloodtrail, type BloodtrailOptions, type Recording, type Storage,
 export const ID = '0123456789abcdef0123456789abcdef', OTHER = 'f'.repeat(32);
 export const STEPS = [{ at: 1000, kind: 'page', text: '/shop' }, { at: 2000, kind: 'click', text: 'Pay' }, { at: 2001, kind: 'error', text: 'card is undefined' }];
 
-export function batch(key: string, { visit = ID, steps = STEPS as unknown[], events = [{ type: 4, timestamp: 1000 }, { type: 2, timestamp: 1001 }] as unknown[], user = '' } = {}) {
-  return [JSON.stringify({ visit, key, browser: 'Chrome on Mac', width: 1200, steps, user }), ...events.map(e => JSON.stringify(e))].join('\n');
+export function batch(key: string, { visit = ID, steps = STEPS as unknown[], events = [{ type: 4, timestamp: 1000 }, { type: 2, timestamp: 1001 }] as unknown[], user = '', partial = undefined as boolean | undefined } = {}) {
+  return [JSON.stringify({ visit, key, browser: 'Chrome on Mac', width: 1200, steps, user, partial }), ...events.map(e => JSON.stringify(e))].join('\n');
 }
 export function app(storage: Storage, options: Partial<BloodtrailOptions> = {}) {
   const trail = createBloodtrail({ storage, authorize: r => r.headers.get('cookie') === 'admin', ...options });

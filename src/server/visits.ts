@@ -9,7 +9,7 @@ const SOON = 5000;
 const CAME_OF = 1000;
 /** The list sends each visit's marks, so there are not endless ones. */
 export const MAX_MARKS = 60;
-const KINDS = new Set<unknown>(['page', 'click', 'rage', 'error', 'fill', 'submit', 'report', 'request']);
+const KINDS = new Set<unknown>(['page', 'click', 'rage', 'error', 'fill', 'submit', 'report', 'request', 'moment']);
 
 /** What a storage keeps for each batch the recorder sent. */
 export interface StoredBatch { key: string; steps: Step[]; events: ReplayEvent[] }
@@ -26,7 +26,7 @@ export interface StoredVisit {
   failed?: number;
 }
 
-export interface Batch extends StoredBatch { visit: string; user: string; browser: string; width: number }
+export interface Batch extends StoredBatch { visit: string; user: string; browser: string; width: number; /** Only moments of the visit are recorded. */ partial: boolean }
 
 /** Visit ids can become file names, so nothing but 32 lowercase hex digits gets through. */
 export const validId = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
@@ -69,16 +69,16 @@ export function readBatch(body: string): Batch | null {
   }
   return {
     visit: head.visit, key: head.key, user: cut(head.user, 100), browser: cut(head.browser, 60),
-    width: isTime(head.width) ? head.width : 0, steps, events,
+    width: isTime(head.width) ? head.width : 0, partial: head.partial === true, steps, events,
   };
 }
 
-/** Something went wrong in it. */
-const matters = (v: Visit) => v.errors + v.rages + v.reports > 0;
+/** Something went wrong in it, or the app named a moment in it. */
+const matters = (v: Visit) => v.errors + v.rages + v.reports > 0 || v.marks.some(m => m.kind === 'moment');
 
 /**
  * The visits there is no room for, out of all of them, latest first. The latest half always stays, since those can
- * still be going on. In the rest of the room, visits with a problem go before others.
+ * still be going on. In the rest of the room, visits with a problem or a moment go before others.
  */
 export function overLimit(visits: Visit[], max: number): Visit[] {
   const half = Math.ceil(max / 2), rest = visits.slice(half), first = (v: Visit) => matters(v) && !v.trashed;
@@ -100,12 +100,14 @@ export function addBatch(found: StoredVisit | null, batch: Batch, got: number, b
   let clicked = found?.clicked ?? null, failed = found?.failed;
   v.last = Math.max(v.last, got);
   if (batch.user) v.user = batch.user;
+  // One page can record all of a visit and the next only moments of it.
+  if (batch.partial || v.replay) v.replay = batch.events.length || (found && v.replay !== 'none') ? 'moments' : 'none';
   for (const s of batch.steps) {
     if (!v.from || s.at < v.from) v.from = s.at;
     v.to = Math.max(v.to, s.at);
     const came = s.kind === 'error' && failed !== undefined && s.at - failed <= CAME_OF, broke = isBreak(s) && !came;
     if (came) failed = undefined; else if (broke && s.kind === 'request') failed = s.at;
-    if ((broke || s.kind === 'page' || s.kind === 'rage' || s.kind === 'report') && v.marks.length < MAX_MARKS) v.marks.push({ at: s.at, kind: broke ? 'error' : s.kind });
+    if ((broke || s.kind === 'page' || s.kind === 'rage' || s.kind === 'report' || s.kind === 'moment') && v.marks.length < MAX_MARKS) v.marks.push({ at: s.at, kind: broke ? 'error' : s.kind });
     if (s.kind === 'page' && !v.pages++) v.entry = s.text;
     if (s.kind === 'click') { v.clicks++; clicked = s; }
     if (s.kind === 'rage' && !v.rages++) v.rage = s.text;
