@@ -13,6 +13,7 @@ const ICONS = {
   panel: [SMALL, '<path fill-rule="evenodd" d="M3 2.5h14A1.5 1.5 0 0 1 18.5 4v12a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 16V4A1.5 1.5 0 0 1 3 2.5zM8 5v10h8V5z"/>'],
   close: [SMALL, '<path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'],
   find: [SMALL, '<path fill-rule="evenodd" d="M8.5 1.8a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8.5 4.6a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 0 1 0-7.4z"/><path d="M13.2 13.2 16.7 16.7" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>'],
+  filter: [SMALL, '<path d="M2.6 2.8h14.8a1 1 0 0 1 .75 1.65L12.3 11v5.4a2.3 2.3 0 0 1-4.6 0V11L1.85 4.45A1 1 0 0 1 2.6 2.8z"/>'],
   bin: [SMALL, '<path fill-rule="evenodd" d="M7.5 1.5h5a1 1 0 0 1 1 1V3.5H17v2.8H3V3.5h3.5v-1a1 1 0 0 1 1-1zM4.2 7.6h11.6l-.7 9.4a1.5 1.5 0 0 1-1.5 1.4H6.4A1.5 1.5 0 0 1 4.9 17zM7.7 9.8v5.6h1.5V9.8zM10.8 9.8v5.6h1.5V9.8z"/>'],
   undo: [SMALL, '<path d="M7.6 3.6 3.6 7.6l4 4M4.4 7.6h7.8a4.4 4.4 0 0 1 0 8.8H7.6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'],
   page: [SMALL, '<path fill-rule="evenodd" d="M4 1.8h7.5L16.5 6.8V17a1.2 1.2 0 0 1-1.2 1.2H4.7A1.2 1.2 0 0 1 3.5 17V2.3zM6.3 9v1.7h7.4V9zM6.3 12.8v1.7h4.7v-1.7z"/>'],

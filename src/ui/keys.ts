@@ -13,10 +13,11 @@ export const SHORTCUTS: [about: string, keys: [keys: string[], what: string][]][
     [['↑', '↓'], 'previous or next visit, or scroll the page'],
     [['1', '–', '3'], 'go to a page'],
     [['/'], 'search visits'],
+    [['f'], 'filter visits'],
     [['p'], 'hide or show the visits'],
     [['delete'], 'move the visit to the trash'],
     [['z'], 'undo that'],
-    [['esc'], 'close the card, leave the search, or go back'],
+    [['esc'], 'close the card or the filters, leave the search, or go back'],
     [['?'], 'show these shortcuts'],
   ]],
 ];

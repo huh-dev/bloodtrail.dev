@@ -6,7 +6,7 @@ import { mountPlayer } from './player.ts';
 import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
 import { TOAST, toasts } from './toast.ts';
-import { daysOf, groupsOf, keyOf, knotsOf, matches, troubleOf, type Day, type Group } from './sums.ts';
+import { bareOf, choicesOf, daysOf, groupsOf, keyOf, knotsOf, matches, passes, PARTS, sieve, troubleOf, type Day, type Group, type Part } from './sums.ts';
 
 export interface DashboardOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
@@ -33,12 +33,14 @@ type Page = typeof PAGES[number];
 /** The visits, and what narrows them down. */
 const RAIL = `<nav class="rail" id="rail" aria-label="Visits" hidden>
     <div class="tools" id="tools">
-      <label class="find">${icon('find')}<input type="search" id="search" placeholder="search visits" aria-label="Search visitors, pages and problems"></label>
-      <div class="seg" id="which" role="group" aria-label="Which visits"><button data-only="">all <span id="all"></span></button><button data-only="1">problems <span id="bad"></span></button></div>
+      <div class="seek"><label class="find">${icon('find')}<input type="search" id="search" placeholder="search visits" aria-label="Search visitors, pages and problems"></label><button class="btn quiet icon" id="filter" aria-expanded="false" aria-controls="filters">${icon('filter')}</button></div>
+      <div class="filters" id="filters" role="group" aria-label="Filters" hidden></div>
+      <div class="seg" id="which" role="group" aria-label="Which visits"><button data-only="">all <span id="all"></span></button><button data-only="problems">problems <span id="bad"></span></button><button data-only="steps" id="bare" title="Visits where nothing happened that is worth a replay" hidden>steps <span id="bares"></span></button></div>
+      <button class="btn chip" id="picked" hidden><span class="cut" id="picks"></span>${icon('close')}</button>
       <button class="btn chip" id="chip" hidden><span class="cut" id="only"></span>${icon('close')}</button>
     </div>
     <div class="tools" id="tossed" hidden><button class="btn" id="empty-trash">empty the trash</button></div>
-    <div class="list" id="list" tabindex="-1"><div class="glide" id="glide" hidden></div><div id="rows"></div><p class="soft" id="none" role="status" hidden>no visits match.</p></div>
+    <div class="list" id="list" tabindex="-1"><div class="glide" id="glide" hidden></div><div id="rows"></div><p class="soft" id="none" role="status" hidden>no visits match.</p><button class="link" id="more" hidden></button></div>
   </nav>`;
 
 const HTML = `<aside class="side">
@@ -105,7 +107,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   let visits: Visit[] | null = null, since = 0, live: Visit[] = [], trashed: Visit[] = [];
   /** Whether the list shows the trash. */
   let binned = false, refused = false, page: Page = 'overview', current: string | null = null;
-  let day: Day | null = null, only = false, group: { key: string; name: string } | null = null, groups: Group[] = [], shown: Visit[] = [];
+  let day: Day | null = null, only: '' | 'problems' | 'steps' = '', group: { key: string; name: string } | null = null, groups: Group[] = [], shown: Visit[] = [], picked = sieve();
   /** What is on the screen already, by part, so nothing is drawn again under someone's hands. */
   const drawn = new Map<string, string>();
   /** The section that shows, and whether a visit has taken the place of the list, on a phone. */
@@ -117,7 +119,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     time(now) { const v = current && visits?.find(v => v.id === current); spot = v ? [v, now] : null; follow(); },
     box: view.box, keys,
   });
-  const chart = bloodChart($('chart'), picked => { day = picked; group = null; only = false; $<HTMLInputElement>('search').value = ''; turn('replays'); });
+  const chart = bloodChart($('chart'), one => { day = one; group = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = ''; turn('replays'); });
   chart.setBlood(!mine.blood);
 
   function keys() { return !mine.keys && !$<HTMLDialogElement>('help').open; }
@@ -191,24 +193,61 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     fill('o-visits', [minute, latest], () => latest.map(v => line(v.id, make('span', 'cut', who(v)), brief(v), strip(v), make('span', 'soft', ago(v.last)))));
   }
 
+  /** What there is to filter by. The buttons stay while there is the same to pick from, and only their numbers change. */
+  function drawFilters(near: Visit[]) {
+    const names = PARTS.flatMap(p => picked[p]), choices = choicesOf(live, near, picked), box = $('filters'), button = $('filter');
+    button.hidden = !choices.length;
+    if (!choices.length) box.hidden = true;
+    const open = !box.hidden, label = (open ? 'Hide' : 'Show') + ' the filters' + (names.length ? ', ' + names.length + ' picked' : '');
+    button.setAttribute('aria-expanded', String(open)); button.setAttribute('aria-label', label); button.classList.toggle('on', names.length > 0);
+    button.title = 'Filter visits' + (mine.keys ? '' : ' (f)');
+    $('picked').hidden = !names.length; $('picks').textContent = names.join(', ');
+    $('picked').title = names.join(', '); $('picked').setAttribute('aria-label', 'Clear the filters: ' + names.join(', '));
+    fill('filters', choices.map(c => [c.part, c.options.map(o => o.name)]), () => choices.map(({ part, options }) => {
+      const row = make('div', 'part'), title = make('span', 'soft', part), picks = make('div', 'picks');
+      row.dataset.id = part; row.setAttribute('role', 'group'); row.setAttribute('aria-label', part);
+      title.setAttribute('aria-hidden', 'true');
+      for (const { name } of options) {
+        const b = make('button', 'pick'), text = make('span', 'cut', name);
+        b.dataset.name = name; b.append(text, make('span', 'n'));
+        picks.append(b);
+      }
+      row.append(title, picks);
+      return row;
+    }));
+    const buttons = box.querySelectorAll<HTMLElement>('.pick');
+    choices.flatMap(c => c.options.map(o => ({ ...o, on: picked[c.part].includes(o.name) }))).forEach(({ n, on }, i) => {
+      const b = buttons[i]!;
+      b.lastElementChild!.textContent = String(n); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('none', !n && !on);
+    });
+  }
   function drawWatch(minute: number) {
-    const search = $<HTMLInputElement>('search').value.trim(), bad = live.filter(troubleOf).length;
+    const search = $<HTMLInputElement>('search').value.trim(), bad = live.filter(troubleOf).length, bare = live.filter(bareOf).length;
     $('tools').hidden = binned; $('tossed').hidden = !binned || !trashed.length;
     $('chip').hidden = !day && !group;
     $('only').textContent = group ? group.name : day ? 'only ' + dayName(day) : '';
     $('chip').title = group?.name ?? '';
-    $('all').textContent = String(live.length); $('bad').textContent = String(bad);
-    for (const b of $('which').children) b.setAttribute('aria-pressed', String(!!(b as HTMLElement).dataset.only === only));
-    shown = binned ? trashed : live.filter(v => (!only || troubleOf(v)) && (!group || keyOf(v) === group.key) && (!day || (v.last >= day.from && (v.last < day.to || day.to > Date.now()))) && matches(v, search));
+    for (const [id, n] of [['all', live.length - bare], ['bad', bad], ['bares', bare]] as const) $(id).textContent = n > 999 ? Math.floor(n / 1000) + 'k+' : String(n);
+    // Not taken away while it is the one that is picked.
+    $('bare').hidden = !bare && only !== 'steps';
+    for (const b of $('which').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.only === only));
+    const inOnly = (v: Visit) => only === 'problems' ? !!troubleOf(v) : bareOf(v) === (only === 'steps');
+    const near = binned ? trashed : live.filter(v => (!group || keyOf(v) === group.key) && (!day || (v.last >= day.from && (v.last < day.to || day.to > Date.now()))) && matches(v, search));
+    const found = binned ? near : near.filter(v => passes(v, picked)), sifted = PARTS.some(p => picked[p].length);
+    if (!binned) drawFilters(near.filter(inOnly));
+    shown = binned ? found : found.filter(inOnly);
+    // Those that were left out, where someone looks for them.
+    const more = binned || only || (shown.length && !search && !day && !sifted) ? 0 : found.length - shown.length;
+    $('more').hidden = !more; $('more').textContent = `${shown.length ? more + ' more' : more === 1 ? '1 visit' : more + ' visits'} with only the steps`;
     $('none').hidden = shown.length > 0;
-    $('none').textContent = binned ? 'the trash is empty.' : live.length ? 'no visits match.' : 'no visits.';
-    if (fill('rows', [minute, binned, group?.key, shown], () => shown.map(v => {
+    $('none').textContent = binned ? 'the trash is empty.' : !live.length ? 'no visits.' : !only && !search && !day && !sifted ? 'nothing to replay yet.' : 'no visits match.';
+    if (fill('rows', [minute, binned, group?.key, only, shown], () => shown.map(v => {
       const item = make('div', 'item'), b = make('button', 'row'), quick = make('button', 'quick'), trouble = problem(v);
       item.dataset.id = v.id;
       b.append(make('span', 'who cut', who(v)), make('span', 'when', ago(v.last)), strip(v));
       if (group ? v.report : v.report && !trouble) b.append(make('span', 'says', quote(v.report)));
       if (!group && trouble) b.append(make('span', 'cut ' + trouble[0], trouble[1]));
-      if (v.replay === 'none') b.append(make('span', 'soft', 'only the steps'));
+      if (v.replay === 'none' && (binned || only !== 'steps')) b.append(make('span', 'soft', 'only the steps'));
       if (v.trashed) b.append(make('span', 'soft', 'deleted ' + ago(v.trashed)));
       // Not on the way with Tab: that would be two stops for every visit, and the open one has the same in the player.
       quick.tabIndex = -1; quick.innerHTML = icon(binned ? 'undo' : 'bin');
@@ -310,7 +349,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   function lead(to: Page, id: string | null) {
     page = to;
     reveal(!!id);
-    if (to !== 'replays') { day = group = null; binned = false; choose(null); draw(); return; }
+    if (to !== 'replays') { $('filters').hidden = true; day = group = null; binned = false; choose(null); draw(); return; }
     if (id) choose(id);
     draw();
     if (!current || !shown.some(v => v.id === current)) if (!id && shown[0]) { choose(shown[0].id); draw(); }
@@ -319,8 +358,10 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     const list = $('list');
     list.scrollTop = row ? Math.max(0, row.offsetTop + row.offsetHeight - list.clientHeight) : 0;
   }
+  /** Picks the list a visit is in. */
+  function side(id: string | null) { const v = visits?.find(v => v.id === id); binned = !!v?.trashed; only = v && bareOf(v) ? 'steps' : ''; }
   /** One visit from outside the list, with nothing in the way of finding it there. */
-  function watch(id: string) { day = group = null; binned = !!visits?.find(v => v.id === id)?.trashed; only = false; $<HTMLInputElement>('search').value = ''; turn('replays', id); $('watch').focus({ preventScroll: true }); }
+  function watch(id: string) { day = group = null; picked = sieve(); side(id); $<HTMLInputElement>('search').value = ''; turn('replays', id); $('watch').focus({ preventScroll: true }); }
 
   async function refresh() {
     // What was on its way while someone changed the list would undo that here for a moment.
@@ -343,7 +384,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     if (signal.aborted) return;
     refused = false;
     $('down').hidden = true;
-    if (first && current) binned = !!visits.find(v => v.id === current)?.trashed;
+    if (first && current) side(current);
     // Straight to a visit, also to the first one that comes in.
     if (!current && page === 'replays') turn(page); else draw();
   }
@@ -351,15 +392,15 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   app.addEventListener('click', e => {
     const to = (e.target as Element).closest<HTMLElement>('[data-page]')?.dataset.page as Page | undefined;
     if (!to) return;
-    day = group = null; only = binned = false;
+    day = group = null; only = ''; picked = sieve(); binned = false;
     turn(to);
   });
-  $('all-problems').addEventListener('click', () => { only = true; turn('replays'); $('watch').focus({ preventScroll: true }); });
+  $('all-problems').addEventListener('click', () => { only = 'problems'; picked = sieve(); turn('replays'); $('watch').focus({ preventScroll: true }); });
   $('o-visits').addEventListener('click', e => { const hit = (e.target as Element).closest<HTMLElement>('.line'); if (hit) watch(hit.dataset.id!); });
   $('o-problems').addEventListener('click', e => {
     const key = (e.target as Element).closest<HTMLElement>('.line')?.dataset.id, g = groups.find(g => g.key === key);
     if (!g) return;
-    group = { key: g.key, name: named(g) }; day = null; only = false; $<HTMLInputElement>('search').value = '';
+    group = { key: g.key, name: named(g) }; day = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = '';
     turn('replays');
     $($('view').checkVisibility() ? 'watch' : 'list').focus({ preventScroll: true });
   });
@@ -370,7 +411,30 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     choose(v.id); reveal(true); draw();
   });
   $('search').addEventListener('input', draw);
-  $('which').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { only = !!b.dataset.only; draw(); } });
+  $('which').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) sift(b.dataset.only as typeof only); });
+  function sift(to: typeof only) { only = to; if (current) draw(); else turn('replays'); }
+  /** Opens or closes the filters. */
+  function unfold(open: boolean) {
+    const box = $('filters');
+    box.hidden = !open;
+    draw();
+    if (open && !box.hidden) box.animate([still.matches ? { opacity: 0 } : { opacity: 0, transform: 'translateY(-6px)' }, {}], { duration: still.matches ? 150 : 240, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+  }
+  // They lie over the list, so they go when someone is done with them: at a press or the focus anywhere else.
+  const leave = (e: Event) => { if (!$('filters').hidden && !e.composedPath().some(n => n === $('filters') || n === $('filter'))) unfold(false); };
+  document.addEventListener('pointerdown', leave, { signal, capture: true });
+  root.addEventListener('focusin', leave, { signal });
+  $('filter').addEventListener('click', () => unfold(!!$('filters').hidden));
+  $('filters').addEventListener('click', e => {
+    const b = (e.target as Element).closest<HTMLElement>('.pick'), part = b?.closest<HTMLElement>('.part')?.dataset.id as Part | undefined, name = b?.dataset.name;
+    if (!part || name === undefined) return;
+    const has = picked[part].includes(name);
+    // Today is in the last 7 days, so of those there is one. It also takes the place of a day from the chart.
+    if (part === 'when') { picked.when = has ? [] : [name]; day = null; } else picked[part] = has ? picked[part].filter(n => n !== name) : [...picked[part], name];
+    sift(only);
+  });
+  $('picked').addEventListener('click', () => { picked = sieve(); sift(only); $('filter').focus({ preventScroll: true }); });
+  $('more').addEventListener('click', () => { sift('steps'); $('bare').focus({ preventScroll: true }); });
   $('chip').addEventListener('click', () => { day = group = null; draw(); $('search').focus(); });
   $('close').addEventListener('click', () => { reveal(false); draw(); ($('rows').querySelector<HTMLElement>('[aria-current]') ?? $(binned ? 'list' : 'search')).focus(); });
   $('folder').addEventListener('click', () => { binned = !binned; day = group = null; choose(null); turn('replays'); });
@@ -437,17 +501,24 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       return true;
     }
     if (key === 'Escape') {
-      if (armed) calm(); else if ($('close').checkVisibility()) $('close').click(); else return false;
+      if (armed) calm(); else if (!$('filters').hidden && $('filters').checkVisibility()) { unfold(false); $('filter').focus({ preventScroll: true }); } else if ($('close').checkVisibility()) $('close').click(); else return false;
       return true;
     }
     if (on !== 'watch' && scroll(key, e.repeat)) return true;
     if (e.repeat) return false;
     const to = PAGES[Number(key) - 1];
     if (to) $('nav').querySelector<HTMLElement>(`[data-page=${to}]`)!.click();
-    else if (key === '/') {
+    else if (key === '/' || key === 'f') {
+      const shut = key === 'f' && $('filters').checkVisibility();
       if (page !== 'replays' || binned) { binned = false; turn('replays'); }
       if (opened) { reveal(false); draw(); }
       if (!$('fold').hidden && mine.panel) $('fold').click();
+      if (key === 'f') {
+        if ($('filter').hidden) return true;
+        unfold(!shut);
+        (shut ? $('filter') : $('filters').querySelector<HTMLElement>('.pick'))?.focus({ preventScroll: true });
+        return true;
+      }
       $<HTMLInputElement>('search').focus(); $<HTMLInputElement>('search').select();
     } else if (key === 'p') { if (!$('fold').hidden) $('fold').click(); } else if (key === '?') help.showModal();
     else if (key === 'z' && !$('undo').hidden) $('undo').click();

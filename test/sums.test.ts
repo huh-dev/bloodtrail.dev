@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Visit } from '../src/types.ts';
-import { daysOf, groupsOf, keyOf, knotsOf, matches, troubleOf } from '../src/ui/sums.ts';
+import { bareOf, choicesOf, daysOf, groupsOf, keyOf, knotsOf, matches, passes, sieve, troubleOf } from '../src/ui/sums.ts';
 
 const NOW = new Date(2026, 11, 29, 15).getTime(), HOUR = 3600000;
 let made = 0;
@@ -12,6 +12,13 @@ test('something that broke counts for more than the clicks around it', () => {
   assert.equal(troubleOf(visit({ rages: 2, reports: 1 })), 'rage');
   assert.equal(troubleOf(visit({ reports: 1 })), 'wrote');
   assert.equal(troubleOf(visit()), null);
+});
+
+test('a visit is only its steps when there is nothing to replay and nothing went wrong or was named', () => {
+  assert.ok(bareOf(visit({ replay: 'none' })));
+  assert.ok(bareOf(visit({ replay: 'none', marks: [{ at: 0, kind: 'page' }] })));
+  assert.ok(!bareOf(visit()) && !bareOf(visit({ replay: 'moments' })));
+  for (const what of [{ errors: 1 }, { rages: 1 }, { reports: 1 }, { marks: [{ at: 0, kind: 'moment' as const }] }]) assert.ok(!bareOf(visit({ replay: 'none', ...what })));
 });
 
 test('the same trouble is one problem, the most common first', () => {
@@ -37,6 +44,26 @@ test('a search needs every word, in any order and case', () => {
   const v = visit({ user: 'Mia Holm', entry: '/shop', after: 'Pay now' });
   assert.ok(matches(v, '') && matches(v, 'pay MIA') && matches(v, ' shop '));
   assert.ok(!matches(v, 'mia decaf'));
+});
+
+test('a filter takes one of what was picked of a part, and every part', () => {
+  const v = visit({ browser: 'Samsung Internet on Android', errors: 1, last: NOW - 24 * HOUR }), has = (what: object) => passes(v, { ...sieve(), ...what }, NOW);
+  assert.ok(has({}) && has({ browser: ['Chrome', 'Samsung Internet'], system: ['Android'], happened: ['wrote', 'broke'], when: ['last 7 days'] }));
+  assert.ok(!has({ system: ['Android'], happened: ['wrote'] }) && !has({ when: ['today'] }) && !has({ browser: ['Chrome'] }));
+  // The seventh day back is still in, from its first moment.
+  const from = new Date(2026, 11, 23).getTime(), week = { ...sieve(), when: ['last 7 days'] };
+  assert.ok(passes(visit({ last: from }), week, NOW) && !passes(visit({ last: from - 1 }), week, NOW));
+});
+
+test('the numbers of a filter are what picking it would leave', () => {
+  const all = [visit({ errors: 1 }), visit({ browser: 'Safari on iOS', errors: 1 }), visit({ browser: 'Safari on Mac' }), visit({ browser: '' })];
+  const of = (picked = sieve(), found = all) => Object.fromEntries(choicesOf(all, found, picked, NOW).map(c => [c.part, c.options.map(o => o.name + ' ' + o.n).join(', ')]));
+  // All of them are from today, so there is nothing to pick there.
+  assert.deepEqual(of(), { happened: 'broke 2', browser: 'Safari 2, Chrome 1', system: 'Mac 2, iOS 1' });
+  assert.deepEqual(of({ ...sieve(), browser: ['Safari'] }), { happened: 'broke 1', browser: 'Safari 2, Chrome 1', system: 'Mac 1, iOS 1' });
+  // What was picked stays when no visit has it any more.
+  assert.equal(of({ ...sieve(), browser: ['Opera'] }).browser, 'Safari 2, Chrome 1, Opera 0');
+  assert.deepEqual(choicesOf([], [], sieve(), NOW), []);
 });
 
 test('what went wrong close together is one knot with a number, and knots never overlap', () => {

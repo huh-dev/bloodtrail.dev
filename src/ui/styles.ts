@@ -310,16 +310,34 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .tip.on { opacity: 1; }
 
 /* The visits, in the panel. */
-.rail { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
+.rail { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
 .tools { padding: 0 12px 12px; }
+.seek { position: relative; }
+.seek .btn { position: absolute; right: -10px; bottom: 0; }
+.seek .btn .ic { width: 18px; height: 18px; }
+.seek .btn:hover, .seek .btn.on { background: none; }
+.seek .btn[aria-expanded=true] { color: var(--ink); }
+.seek .btn.on { color: var(--red-text); }
 .find { position: relative; display: block; }
 .find .ic { position: absolute; top: 10px; left: 0; width: 18px; height: 18px; color: var(--ink-3); }
 .find:focus-within .ic { color: var(--red); }
-.find input { width: 100%; height: 38px; padding: 0 0 0 28px; border: 0; border-bottom: 1px solid var(--line-lit); border-radius: 0; background: none; appearance: none; transition: border-color .15s; }
+.find input { width: 100%; height: 38px; padding: 0 34px 0 28px; border: 0; border-bottom: 1px solid var(--line-lit); border-radius: 0; background: none; appearance: none; transition: border-color .15s; }
 .find input:hover { border-color: var(--ink-2); }
 .find input:focus { outline: none; border-color: var(--red); box-shadow: 0 1px var(--red); }
 .find input::placeholder { color: var(--ink-3); opacity: 1; }
 .find input::-webkit-search-cancel-button { display: none; }
+/* The filters hang from the search, over the list. In a low window they scroll. */
+.filters { position: absolute; z-index: 5; top: 46px; left: 8px; right: 8px; max-height: calc(100% - 46px); padding: 10px 12px 14px; overflow: hidden auto; overscroll-behavior: contain; border-radius: var(--round); background: var(--lift); box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+.part + .part { margin-top: 8px; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.pick { display: inline-flex; align-items: center; gap: 1ch; max-width: 100%; min-height: 30px; padding: 2px 10px; border: 0; border-radius: var(--round); background: var(--bar); color: var(--ink-1); cursor: pointer; transition: background .15s, color .15s; }
+.pick .n { color: var(--ink-2); }
+.pick.none { color: var(--ink-2); }
+.pick:hover { background: color-mix(in srgb, var(--bar), var(--ink) 12%); }
+.pick[aria-pressed=true] { background: var(--ink); color: var(--ground); }
+.pick[aria-pressed=true] .n { color: inherit; }
+.pick:focus-visible { outline-offset: -2px; }
+.pick[aria-pressed=true]:focus-visible { outline-color: var(--red); }
 /* The site's tabs. */
 .seg { display: flex; flex-wrap: wrap; gap: 2.2ch; margin: 20px 0 4px; }
 .seg button { position: relative; padding: 0 0 5px; border: 0; border-bottom: 1px solid var(--line-lit); background: none; color: var(--ink-2); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: color .15s, border-color .15s; }
@@ -328,6 +346,10 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .seg button:hover, .seg button[aria-pressed=true] { color: var(--ink); }
 .seg button[aria-pressed=true] { border-color: transparent; }
 .seg button[aria-pressed=true]::after { transform: none; }
+/* As wide as the search above them, and on one line in the narrowest panel. */
+#which { flex-wrap: nowrap; gap: 1.2ch; font: 500 14px/1.6 var(--head); }
+#which button { flex: 1 0 auto; letter-spacing: 0; word-spacing: -.3ch; text-align: left; }
+#which button::before { inset-inline: -.6ch; }
 .btn.chip { justify-content: space-between; width: 100%; margin-top: 12px; }
 .chip .ic { width: 14px; height: 14px; }
 .list { position: relative; flex: 1; min-height: 0; overflow: hidden auto; }
@@ -356,6 +378,9 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .row > .when { grid-column: 2; color: var(--ink-3); }
 .row .says { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .list > .soft { padding: 18px 12px; }
+.list > .link { margin: 6px 12px 18px; }
+.list > .soft + .link { margin-top: -18px; }
+.list > .soft[hidden] + .link { margin-top: 6px; }
 /* A visit as one line. What went wrong stands up from it. */
 .strip { position: relative; display: block; height: 18px; margin: 3px 0; }
 .strip::before { content: ""; position: absolute; top: 8.5px; left: 0; right: 0; height: 1px; background: var(--line-lit); transition: background .15s; }
@@ -425,6 +450,10 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   /* The list has the screen. What is left of the page is the word that the server is gone. */
   .app:not(.alone) .main { flex: none; border-radius: 0; }
   .app:not(.alone) .main > section { display: none; }
+  .find input { height: 44px; }
+  .find .ic { top: 13px; }
+  .filters { top: 52px; max-height: calc(100% - 52px); }
+  .pick { min-height: 44px; }
   .down { padding-inline: 16px; }
   .band { gap: 12px; padding: 0 16px 36px; }
   .band:first-child, .page { padding: 24px 16px 36px; }

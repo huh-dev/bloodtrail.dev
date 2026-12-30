@@ -254,7 +254,7 @@ start({ user: session?.userId ?? null });</code></pre></figure>
 <figure class="code"><pre tabindex="0"><code>import { moment } from 'bloodtrail';
 
 moment('Payment declined');</code></pre></figure>
-<p>Until there is a moment, the page and what happens on it stay in the visitor’s browser, and what is too old is thrown away. Only the <a href="#what-it-writes-down">steps</a> are sent, so the dashboard still counts every visit. One without a moment has its steps and no replay.</p>
+<p>Until there is a moment, the page and what happens on it stay in the visitor’s browser, and what is too old is thrown away. Only the <a href="#what-it-writes-down">steps</a> are sent, so the dashboard still counts every visit. One without a moment has its steps and no replay, and is listed under “steps” in the <a href="#dashboard">dashboard</a>.</p>
 <p>What led to a moment is there from the page before too. If that page is very large, over about 1 MB, it begins on the new one.</p>
 <p>Pages can differ. To record all of the checkout and only the moments elsewhere, with React:</p>
 <figure class="code"><pre tabindex="0"><code>&lt;BloodtrailRecorder record={pathname === '/checkout' ? 'all' : 'moments'} /&gt;</code></pre></figure>
@@ -332,7 +332,7 @@ const dashboard = mountDashboard(document.querySelector('#visits'));</code></pre
 <p>It fills its height, at least 480px. Its pages:</p>
 <ul>
 <li><strong>Overview</strong>: the problems of the last 14 days, or fewer if <a href="#options"><code>keepDays</code> or <code>maxVisits</code></a> leaves less. Click a day or a problem to see its visits.</li>
-<li><strong>Replays</strong>: every visit, with search. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
+<li><strong>Replays</strong>: every visit, with search and filters: what happened, when, and the browser and system. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
 <li><strong>Settings</strong>: light or dark, the blood and the shortcuts, for each viewer.</li>
 </ul>
 <figure class="shot"><a href="replays.webp"><img src="replays.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The replays: a list of visits beside the replay of a checkout. What was typed shows as stars, and the row below says that Pay now was clicked 4 times and broke every time."></a><figcaption>A replay, at the moment the checkout broke. What was typed is only stars.</figcaption></figure>
@@ -438,7 +438,7 @@ for (const visit of visits) {
 <tr><th scope="row"><code>home</code> <code>end</code></th><td>The start or the end.</td></tr>
 <tr><th scope="row"><code>m</code></th><td>Show the moment it went wrong.</td></tr>
 <tr><th scope="row"><code>s</code></th><td>Change the speed.</td></tr>
-<tr><th scope="row"><code>esc</code></th><td>Close the card on a stop. In the dashboard also leaves the search, or goes back.</td></tr>
+<tr><th scope="row"><code>esc</code></th><td>Close the card on a stop. In the dashboard also closes the filters, leaves the search, or goes back.</td></tr>
 </tbody>
 </table>
 <p>Only in the dashboard:</p>
@@ -448,6 +448,7 @@ for (const visit of visits) {
 <tr><th scope="row"><code>↑</code> <code>↓</code></th><td>Previous or next visit. On pages without a replay they scroll.</td></tr>
 <tr><th scope="row"><code>1</code> – <code>3</code></th><td>Go to a page.</td></tr>
 <tr><th scope="row"><code>/</code></th><td>Search visits. Enter opens the first one found.</td></tr>
+<tr><th scope="row"><code>f</code></th><td>Filter visits.</td></tr>
 <tr><th scope="row"><code>p</code></th><td>Hide or show the list of visits.</td></tr>
 <tr><th scope="row"><code>delete</code></th><td>Move the visit to the trash.</td></tr>
 <tr><th scope="row"><code>z</code></th><td>Undo that, while the notice shows.</td></tr>

@@ -139,7 +139,7 @@ A visit is recorded from start to end. If you only want what led to a problem, r
 
 A moment is an error, a request that failed on your server, a rage click, a message from the visitor, or your own `moment('Payment declined')`. You get the 30 seconds before it and the 10 after it. To change that, give the seconds: `record={{ before: 60, after: 15 }}`.
 
-Until there is a moment, the page and what happens on it stay in the visitor's browser, and what is too old is thrown away. Only the steps are sent, such as pages and clicks, so the dashboard still counts every visit. A visit without a moment has its steps and no replay, and `visit.replay` says `'none'`.
+Until there is a moment, the page and what happens on it stay in the visitor's browser, and what is too old is thrown away. Only the steps are sent, such as pages and clicks, so the dashboard still counts every visit. A visit without a moment has its steps and no replay, and `visit.replay` says `'none'`. The dashboard lists those by themselves, under "steps".
 
 You can record all of one page and only the moments of another: `record={pathname === '/checkout' ? 'all' : 'moments'}`.
 
@@ -147,7 +147,7 @@ You can record all of one page and only the moments of another: `record={pathnam
 
 ## Player and dashboard
 
-The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits hit a problem and on which days, the problems themselves and the latest replays. From there you go to every replay, or to all visits with the same problem. A visit you delete goes to the trash, where you can restore it or delete it for good.
+The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits hit a problem and on which days, the problems themselves and the latest replays. From there you go to every replay, or to all visits with the same problem. The list of replays can be searched, and filtered by what happened, when, and the browser and system. A visit you delete goes to the trash, where you can restore it or delete it for good.
 
 If the dashboard has a page to itself, `back="/admin"` puts a button in it that leads back to your app.
 
