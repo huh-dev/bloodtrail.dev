@@ -107,7 +107,7 @@
     <div class="rail"><h2 id="where-it-goes"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="../icons.svg#slabs"/></svg>Where it goes</h2></div>
     <div class="prose">
 <p>To your own server and the storage you chose, and nowhere else.</p>
-<p>Visits are deleted after 14 days, or the <code>keepDays</code> you set. To delete everything about one user:</p>
+<p>Visits are deleted after 14 days, or the number you pick in the dashboard or set as <code>keepDays</code>. To delete everything about one user:</p>
 <figure class="code"><pre tabindex="0"><code>for (const visit of await trail.visits({ user })) {
   await trail.remove(visit.id);
 }</code></pre></figure>

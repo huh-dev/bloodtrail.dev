@@ -1,11 +1,11 @@
-import type { Storage } from './storage.ts';
+import type { Settings, Storage } from './storage.ts';
 import type { StoredBatch, StoredVisit } from './visits.ts';
 import type { Visit } from '../types.ts';
 
 /** Runs one statement: `(text, params) => pool.query(text, params)`. Most Postgres clients have this. */
 export type Query = (text: string, params: unknown[]) => Promise<{ rows: unknown[] } | unknown[]>;
 
-/** The tables `postgresStorage` needs. Run this once, for example as a migration. */
+/** The tables `postgresStorage` needs. Run this once, for example as a migration. Running it again is harmless, and adds what is new. */
 export const postgresSchema = `
 create table if not exists bloodtrail_visits (
   id text primary key,
@@ -20,6 +20,10 @@ create table if not exists bloodtrail_batches (
   key text not null,
   batch text not null,
   primary key (visit_id, key)
+);
+create table if not exists bloodtrail_settings (
+  id integer primary key check (id = 1),
+  settings text not null
 );
 `;
 
@@ -68,6 +72,15 @@ export function postgresStorage(query: Query): Storage {
       return { visit: parse<Visit>(row.visit), batches: batches.map(r => parse<StoredBatch>(r.batch)) };
     },
     remove: async id => (await rows('delete from bloodtrail_visits where id = $1 returning id', [id])).length > 0,
+    async settings(change) {
+      // The table came later than the others, so an app can be without it.
+      const [there] = await rows<{ name: string | null }>("select to_regclass('bloodtrail_settings')::text as name");
+      if (!there?.name) return null;
+      const [row] = await rows<{ settings: string }>('select settings from bloodtrail_settings where id = 1');
+      const now = { ...row && parse<Settings>(row.settings), ...change };
+      if (change) await rows('insert into bloodtrail_settings (id, settings) values (1, $1) on conflict (id) do update set settings = excluded.settings', [JSON.stringify(now)]);
+      return now;
+    },
     async expire(before) { await rows('delete from bloodtrail_visits where last < $1', [before]); },
   };
 }

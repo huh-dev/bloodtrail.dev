@@ -106,6 +106,80 @@ test('the list says from when on every visit is there', async () => {
   assert.deepEqual([wholeSince(visits('...'), 4), wholeSince(visits('.x..xx'), 6), wholeSince(visits('..xxxx'), 6), wholeSince(visits('xxxx'), 4), wholeSince([], 0)], [0, 97, 98, 99, 0]);
 });
 
+test('the list says how much is kept', async () => {
+  const limits = async (options: Partial<BloodtrailOptions>) => {
+    const { keepDays, maxVisits } = (await (await app(fileStorage(await folder()), options).call('GET', '/visits', { cookie: 'admin' })).json()) as Record<string, unknown>;
+    return [keepDays, maxVisits];
+  };
+  assert.deepEqual(await limits({}), [14, 500]);
+  assert.deepEqual(await limits({ keepDays: 3, maxVisits: Infinity }), [3, null]);
+});
+
+test('visits with only steps are not saved when they should not be', async () => {
+  const quiet = { events: [], steps: STEPS.slice(0, 2), partial: true }, admin = { cookie: 'admin' };
+  const { send, list, read, call, trail } = app(fileStorage(await folder()));
+  assert.deepEqual(await trail.settings(), { keepSteps: true, keepDays: 14, fixed: [] });
+  assert.equal((await send(batch('b1', { ...quiet, visit: OTHER }))).status, 204);
+  assert.equal((await call('PATCH', '/settings', {}, '{"keepSteps":false}')).status, 403);
+  assert.equal((await call('PATCH', '/settings', admin, '{"keepSteps":0}')).status, 400);
+  assert.equal((await call('GET', '/settings', admin)).status, 405);
+  assert.deepEqual(await (await call('PATCH', '/settings', admin, '{"keepSteps":false}')).json(), { keepSteps: false, keepDays: 14, fixed: [] });
+  // Neither a new visit nor more of one that was saved before.
+  assert.deepEqual([(await send(batch('a1', quiet))).status, (await send(batch('b2', { ...quiet, visit: OTHER }))).status], [202, 202]);
+  assert.deepEqual((await list()).map(v => [v.id, v.clicks]), [[OTHER, 1]]);
+  // Something happened after all: from then on its steps are saved too.
+  assert.equal((await send(batch('a2', { ...quiet, steps: [...quiet.steps, { at: 3000, kind: 'moment', text: 'declined' }] }))).status, 204);
+  assert.equal((await send(batch('a3', { ...quiet, steps: [{ at: 4000, kind: 'click', text: 'Help' }] }))).status, 204);
+  assert.deepEqual((await read()).steps.map(s => s.text), ['/shop', 'Pay', 'declined', 'Help']);
+  // A visit that is recorded whole can begin with only steps.
+  assert.equal((await send(batch('c1', { ...quiet, visit: 'c'.repeat(32), partial: false }))).status, 204);
+});
+
+test('what is set in code cannot be changed in the dashboard', async () => {
+  const { send, call, trail } = app(fileStorage(await folder()), { keepSteps: false });
+  assert.equal((await call('PATCH', '/settings', { cookie: 'admin' }, '{"keepSteps":true}')).status, 409);
+  assert.deepEqual(await trail.settings({ keepSteps: true }), { keepSteps: false, keepDays: 14, fixed: ['keepSteps'] });
+  assert.equal((await send(batch('a1', { events: [], steps: STEPS.slice(0, 2), partial: true }))).status, 202);
+});
+
+test('how long visits are kept can be changed in the dashboard, unless it is set in code', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const storage = fileStorage(await folder()), admin = { cookie: 'admin' }, { send, list, call, trail } = app(storage), change = async (body: string) => (await call('PATCH', '/settings', admin, body)).status;
+  await send(batch('a1'));
+  t.mock.timers.tick(10 * 86400e3);
+  await send(batch('b1', { visit: OTHER }));
+  for (const wrong of ['0', '-1', '1.5', '"7"', 'null', '99999']) assert.equal(await change(`{"keepDays":${wrong}}`), 400, wrong);
+  assert.equal(await change('{"keepSteps":false,"keepDays":0}'), 400);
+  assert.equal((await list()).length, 2);
+  // Longer than the default: they are still there after that.
+  assert.equal(await change('{"keepDays":30}'), 200);
+  t.mock.timers.tick(10 * 86400e3);
+  await trail.sweep();
+  assert.equal((await list()).length, 2);
+  assert.equal((await (await call('GET', '/visits', admin)).json() as { keepDays: number }).keepDays, 30);
+  // Shorter: what is too old is gone at once. One setting leaves the other alone.
+  assert.equal(await change('{"keepSteps":false}'), 200);
+  assert.equal(await change('{"keepDays":15}'), 200);
+  assert.deepEqual((await list()).map(v => v.id), [OTHER]);
+  assert.deepEqual(await trail.settings(), { keepSteps: false, keepDays: 15, fixed: [] });
+  // What is set in code goes before what was saved.
+  const set = app(storage, { keepDays: 90 });
+  assert.deepEqual(await set.trail.settings({ keepDays: 1 }), { keepSteps: false, keepDays: 90, fixed: ['keepDays'] });
+  assert.equal((await set.call('PATCH', '/settings', admin, '{"keepDays":1}')).status, 409);
+  assert.equal((await set.list()).length, 1);
+});
+
+test('settings that cannot be read delete nothing', async t => {
+  t.mock.method(console, 'error', () => {});
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const dir = await folder(), { send, trail } = app(fileStorage(dir));
+  await send(batch('a1'));
+  await writeFile(join(dir, 'settings.json'), '{"keepDays":9');
+  t.mock.timers.tick(20 * 86400e3);
+  await assert.rejects(trail.sweep());
+  assert.ok(await trail.read(ID));
+});
+
 test('a visit says how much of it can be played', async () => {
   const { send, list, read } = app(fileStorage(await folder())), replay = async (id = ID) => (await list()).find(v => v.id === id)!.replay;
   // Its steps, then a moment, then steps again, also from a page that records all of it.

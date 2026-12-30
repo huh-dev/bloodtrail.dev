@@ -29,7 +29,7 @@ export interface RecorderOptions {
   ask?: boolean;
   /**
    * How much of a visit can be replayed: `'all'` of it, or only the `'moments'` around a problem or a `moment()` of
-   * your own. The steps of a visit are always sent. Default `'all'`.
+   * your own. The steps of a visit are sent all the same, unless the server does not keep those alone. Default `'all'`.
    */
   record?: 'all' | 'moments' | Moments;
 }
@@ -37,7 +37,7 @@ export interface RecorderOptions {
 /** `seen` is when the visitor last did something. What the page does by itself is not activity. */
 interface Session { id: string; seen: number; user: string; asked: boolean }
 /** `open` while a page is using it. A copied tab comes with a copy of this, and is a visit of its own. */
-interface Saved extends Session { done?: boolean; outbox?: string[]; open?: boolean; until?: number; held?: Stretch[] }
+interface Saved extends Session { done?: boolean; outbox?: string[]; open?: boolean; until?: number; held?: Stretch[]; mum?: boolean; steps?: Step[] }
 /** The page and what happened on it from there, not sent yet: each event with its time, and what kind it is. `base` is the size of the picture. */
 interface Stretch { at: number; lines: [at: number, line: string, kind: number][]; base: number; size: number }
 
@@ -67,6 +67,8 @@ let asking: { host: HTMLElement; field: HTMLTextAreaElement; back: Element | nul
 let lead: { before: number; after: number } | null = null;
 // Events are sent until then. 0 is not now: they wait in `held`, and what is too old to matter is let go.
 let until = ALWAYS, held: Stretch[] = [], ending: ReturnType<typeof setTimeout> | undefined, renewing = false;
+// The server does not keep a visit that is only steps, so they wait here too, until there is a moment.
+let mum = false;
 /** How often each error has been a moment on this page. */
 const known = new Map<string, number>();
 
@@ -123,6 +125,8 @@ function step(kind: StepKind, text: string, more?: Pick<Step, 'status' | 'took' 
   } else if (kind === 'rage' || kind === 'moment') capture(one.at);
   // What went wrong was before they began to write.
   else if (kind === 'report') capture(asking?.at ?? one.at);
+  // The first pages of a long wait matter least.
+  if (mum && steps.length > 1000) steps.shift();
   // What broke is sent at once, but a page that keeps breaking does not send a request for each. The server takes 2000 steps at a time.
   if (steps.length >= 1000 || (bad && Date.now() - rushed > 1000)) { rushed = Date.now(); void flush(); }
   return bad;
@@ -239,7 +243,7 @@ function broke() {
 // Sending
 
 function pack() {
-  if (!visit || (!steps.length && !events.length)) return;
+  if (!visit || mum || (!steps.length && !events.length)) return;
   const head = { visit: visit.id, key: page + '-' + ++batches, user: visit.user, browser: browser(), width: innerWidth, steps, ...(lead && { partial: true }) };
   outbox.push([JSON.stringify(head), ...events].join('\n'));
   steps = []; events = []; size = 0;
@@ -249,6 +253,23 @@ function pack() {
 // `error` for redirects: a sign-in page answering 200 would look like the recording had arrived.
 // No headers of our own, which would cost another site a second request. The server knows gzip by its first bytes.
 const post = (body: string | ArrayBuffer, keepalive: boolean) => fetch(endpoint + '/trail', { method: 'POST', body, keepalive, credentials: 'same-origin', redirect: 'error' });
+
+/** The server has it, or gives back the steps of a visit that has nothing else yet. */
+function took(body: string, status: number, mine: Session | null) {
+  if (!outbox.includes(body)) return;
+  outbox = outbox.filter(b => b !== body);
+  if (status !== 202 || visit !== mine) return;
+  const read = (body: string) => JSON.parse(body.split('\n', 1)[0]!) as { visit: string; steps: Step[] };
+  // In order, and no more than the server takes at a time.
+  const { visit: id, steps: back } = read(body), join = (more: Step[]) => [...back, ...more].sort((a, b) => a.at - b.at).slice(-1500);
+  if (id !== mine?.id) return;
+  // With what is sent next, so a moment that is waiting there comes with all that was before it.
+  const next = outbox[0], head = next && !parting.has(next) && read(next);
+  if (head && head.visit === id) outbox[0] = JSON.stringify({ ...head, steps: join(head.steps) }) + next.slice(next.split('\n', 1)[0]!.length);
+  else steps = join(steps);
+  // Not if there has been a moment since, which is on its way.
+  mum = !until && !events.length && !outbox.length;
+}
 
 /** Compressed by the browser, away from the page's own thread. As it is, if it is short or the browser cannot. */
 async function squeeze(body: string): Promise<string | ArrayBuffer> {
@@ -283,7 +304,7 @@ async function flush() {
       if (outbox.reduce((n, b) => n + b.length, 0) > 2 * HEAVY) end();
       break;
     }
-    if (outbox[0] === body) outbox.shift();
+    took(body, status, mine);
   }
   sending = false;
 }
@@ -297,7 +318,8 @@ function leave() {
   let room = CARRY, from = held.length;
   while (from && (room -= held[from - 1]!.size) > 0) from--;
   // The storage is the app's too, and can be full. Then only the lead-up is lost.
-  if (!save({ outbox, held: held.slice(from) })) save({ outbox });
+  const waiting = { outbox, mum, ...(mum && { steps }) };
+  if (!save({ ...waiting, held: held.slice(from) })) save(waiting);
   // Not compressed: there is no time to wait for it.
   room = BEACON - flying;
   for (const [i, body] of outbox.entries()) {
@@ -305,7 +327,8 @@ function leave() {
     room -= body.length;
     if (parting.has(body)) continue;
     parting.add(body);
-    post(body, true).then(r => { if (r.ok) outbox = outbox.filter(b => b !== body); }, () => {}).finally(() => parting.delete(body));
+    const mine = visit;
+    post(body, true).then(r => { if (r.ok) took(body, r.status, mine); }, () => {}).finally(() => parting.delete(body));
   }
 }
 
@@ -395,6 +418,7 @@ function release(cut: number) {
 /** Something happened that is worth a replay: sends what led to it, and what comes of it. */
 function capture(at: number) {
   if (!lead) return;
+  mum = false;
   const was = until;
   until = Math.max(until, Date.now() + lead.after);
   endLater();
@@ -407,6 +431,8 @@ function begun(from?: Saved | null) {
   known.clear();
   held = [];
   until = lead ? 0 : ALWAYS;
+  if (mum || from?.mum) steps = from?.steps ?? [];
+  mum = !!lead && !!from?.mum;
   if (!lead || !from) return;
   const were = from.until ?? 0;
   if (were > Date.now() && were !== ALWAYS) { until = were; endLater(); }
@@ -420,7 +446,7 @@ function tune(record: RecorderOptions['record']) {
   lead = record && record !== 'all' ? { before: seconds(before, 30), after: seconds(after, 10) } : null;
   if (!visit || done || !was === !lead) return;
   if (lead) over();
-  else { clearTimeout(ending); const waited = !until; until = ALWAYS; if (waited) release(Date.now()); }
+  else { mum = false; clearTimeout(ending); const waited = !until; until = ALWAYS; if (waited) release(Date.now()); }
 }
 
 /** Takes a picture of the page and follows it from there. */

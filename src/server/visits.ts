@@ -76,6 +76,11 @@ export function readBatch(body: string): Batch | null {
 /** Something went wrong in it, or the app named a moment in it. */
 const matters = (v: Visit) => v.errors + v.rages + v.reports > 0 || v.marks.some(m => m.kind === 'moment');
 
+/** Only its steps were kept, and none of them matters. */
+export const isBare = (v: Visit) => v.replay === 'none' && !matters(v);
+/** Whether a batch has nothing in it but steps like that. */
+export const onlySteps = (b: Batch) => b.partial && !b.events.length && !b.steps.some(s => isBreak(s) || s.kind === 'rage' || s.kind === 'report' || s.kind === 'moment');
+
 /**
  * The visits there is no room for, out of all of them, latest first. The latest half always stays, since those can
  * still be going on. In the rest of the room, visits with a problem or a moment go before others.

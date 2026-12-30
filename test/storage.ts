@@ -102,6 +102,17 @@ export function testStorage(make: () => Promise<Storage>) {
     assert.equal((await list())[0]!.clicks, 1);
   });
 
+  test('settings are kept, and are not a visit', async () => {
+    const storage = await make(), { send, list, trail } = app(storage);
+    if (!storage.settings) return;
+    assert.deepEqual(await storage.settings(), {});
+    assert.deepEqual(await storage.settings({ keepSteps: false }), { keepSteps: false });
+    await send(batch('a1'));
+    await trail.sweep();
+    assert.deepEqual([await storage.settings(), (await list()).length], [{ keepSteps: false }, 1]);
+    assert.deepEqual(await storage.settings({ keepSteps: true }), { keepSteps: true });
+  });
+
   test('visits can be picked by user', async () => {
     const { send, trail } = app(await make());
     await send(batch('a1', { user: 'ida' })); await send(batch('b1', { visit: OTHER, user: 'bo' }));

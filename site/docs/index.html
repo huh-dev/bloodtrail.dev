@@ -255,6 +255,7 @@ start({ user: session?.userId ?? null });</code></pre></figure>
 
 moment('Payment declined');</code></pre></figure>
 <p>Until there is a moment, the page and what happens on it stay in the visitor’s browser, and what is too old is thrown away. Only the <a href="#what-it-writes-down">steps</a> are sent, so the dashboard still counts every visit. One without a moment has its steps and no replay, and is listed under “steps” in the <a href="#dashboard">dashboard</a>.</p>
+<p>To not save those at all, pick that in the settings of the dashboard, or set <a href="#options"><code>keepSteps: false</code></a> on the server. Their steps then wait in the visitor’s browser, and are only sent if something happens after all. The dashboard cannot count such visits.</p>
 <p>What led to a moment is there from the page before too. If that page is very large, over about 1 MB, it begins on the new one.</p>
 <p>Pages can differ. To record all of the checkout and only the moments elsewhere, with React:</p>
 <figure class="code"><pre tabindex="0"><code>&lt;BloodtrailRecorder record={pathname === '/checkout' ? 'all' : 'moments'} /&gt;</code></pre></figure>
@@ -492,9 +493,10 @@ export const trail = createBloodtrail({
 <tr><th scope="row"><code>authorize(request)</code></th><td>required</td><td>Who may watch and delete. Return true or false.</td></tr>
 <tr><th scope="row"><code>path</code></th><td><code>/api/bloodtrail</code></td><td>Where the handler is mounted. Set the same <code>endpoint</code> in the browser.</td></tr>
 <tr><th scope="row"><code>origins</code></th><td>none</td><td>Other sites that may send recordings, such as <code>https://www.example.com</code>.</td></tr>
-<tr><th scope="row"><code>keepDays</code></th><td>14</td><td>Older visits are deleted, also from the trash.</td></tr>
+<tr><th scope="row"><code>keepDays</code></th><td>the dashboard’s setting, 14 at first</td><td>Older visits are deleted, also from the trash. Set here, it cannot be changed in the dashboard.</td></tr>
 <tr><th scope="row"><code>maxVisits</code></th><td>500</td><td>The most that are kept. The latest half always stays; of the older ones, those without a problem or a moment of your own go first.</td></tr>
 <tr><th scope="row"><code>maxVisitBytes</code></th><td>20 MB</td><td>A longer visit stops being recorded.</td></tr>
+<tr><th scope="row"><code>keepSteps</code></th><td>the dashboard’s setting</td><td><code>false</code> saves nothing of a visit with <a href="#record-only-the-moments">only steps</a>. Set here, it cannot be changed in the dashboard.</td></tr>
 <tr><th scope="row"><code>sourceMap(script)</code></th><td>none</td><td>Finds the <a href="#source-maps">source map</a> of a script.</td></tr>
 </tbody>
 </table>
@@ -536,6 +538,7 @@ sourceMap: fileSourceMaps('.next/static', '/_next/static'),</code></pre></figure
 <figure class="code"><pre tabindex="0"><code>import { postgresSchema } from 'bloodtrail/server';
 
 await pool.query(postgresSchema);</code></pre></figure>
+<p>If your tables are from version 0.1.1 or before, run it once more: it adds one for the settings.</p>
 <p>Then pass a function that runs a query:</p>
 <figure class="code"><pre tabindex="0"><code>import { postgresStorage } from 'bloodtrail/server';
 
@@ -613,6 +616,11 @@ export function bucketStorage(client, Bucket, folder = 'bloodtrail') {
   return {
     list,
     remove,
+    settings: change =&gt; inTurn('settings', async () =&gt; {
+      const now = { ...await get(`${folder}/settings.json`), ...change };
+      if (change) await put(`${folder}/settings.json`, now);
+      return now;
+    }),
     update: (id, change) =&gt; inTurn(id, async () =&gt; {
       const next = change(await get(visitKey(id)));
       if (!next) return;
@@ -659,7 +667,7 @@ export const trail = createBloodtrail({
 </table>
 <p>Never make the bucket public. Wasabi has a <a href="https://docs.wasabi.com/docs/if-i-delete-a-file-within-90-days-after-storing-it-how-is-that-handled-from-a-billing-and-file-recovery-perspective">minimum charge of 90 days</a> for each file.</p>
 <h3 id="your-own-storage">Your own storage</h3>
-<p>Write an object with these five functions, typed as <code>Storage</code> in <code>bloodtrail/server</code>.</p>
+<p>Write an object with these functions, typed as <code>Storage</code> in <code>bloodtrail/server</code>.</p>
 <table>
 <thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
 <tbody>
@@ -668,6 +676,7 @@ export const trail = createBloodtrail({
 <tr><th scope="row"><code>read(id)</code></th><td>A visit and its batches, or <code>null</code>.</td></tr>
 <tr><th scope="row"><code>remove(id)</code></th><td>Deletes a visit. False if there was none.</td></tr>
 <tr><th scope="row"><code>expire(before)</code></th><td>Deletes visits older than <code>before</code>.</td></tr>
+<tr><th scope="row"><code>settings(change)</code></th><td>Saves <code>change</code> if there is one, and returns the settings, <code>{}</code> at first. Can be left out: then they are only set in code.</td></tr>
 </tbody>
 </table>
 <h3 id="use-recordings-in-your-own-code">Use recordings in your own code</h3>
@@ -678,6 +687,7 @@ export const trail = createBloodtrail({
 <tr><th scope="row"><code>trail.visits({ user })</code></th><td>Visits, latest first, also those in the trash, which have <code>trashed</code>. Leave <code>user</code> out for everyone.</td></tr>
 <tr><th scope="row"><code>trail.read(id)</code></th><td>One recording, or <code>null</code>.</td></tr>
 <tr><th scope="row"><code>trail.remove(id)</code></th><td>Deletes a visit for good.</td></tr>
+<tr><th scope="row"><code>trail.settings({ keepSteps, keepDays })</code></th><td>What is set for everyone in the dashboard. Leave the change out to only ask.</td></tr>
 <tr><th scope="row"><code>trail.sweep()</code></th><td>Deletes what is too old or too many.</td></tr>
 </tbody>
 </table>

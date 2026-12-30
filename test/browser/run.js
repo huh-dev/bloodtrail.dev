@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = ['replay', 'moments', 'phone', 'visits', 'requests', 'away'];
+const PARTS = ['replay', 'moments', 'phone', 'visits', 'requests', 'away', 'steps'];
 const picked = process.argv.slice(2), parts = picked.length ? PARTS.filter(part => picked.includes(part)) : PARTS;
 
 const bad = await Promise.all(parts.map((part, i) => new Promise(done => {

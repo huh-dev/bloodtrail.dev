@@ -1,6 +1,6 @@
 import { appendFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Storage } from './storage.ts';
+import type { Settings, Storage } from './storage.ts';
 import { validId, type StoredBatch, type StoredVisit } from './visits.ts';
 
 // Shared by every copy of this module: frameworks load it more than once while developing.
@@ -72,6 +72,17 @@ export function fileStorage(dir: string): Storage {
       return { visit: found.visit, batches: [...seen.values()] };
     }),
     remove: id => turn(id, () => drop(id)),
+    settings: change => inTurn(join(dir, 'settings.json'), async () => {
+      const file = join(dir, 'settings.json');
+      // One that is damaged is an error, not the defaults: those could delete visits that were to be kept.
+      let now = JSON.parse(await orNull(readFile(file, 'utf8')) ?? '{}') as Settings;
+      if (!change) return now;
+      now = { ...now, ...change };
+      await mkdir(dir, { recursive: true });
+      await writeFile(file + '.tmp', JSON.stringify(now), { mode: 0o600 });
+      await rename(file + '.tmp', file);
+      return now;
+    }),
     async expire(before) {
       for (const { id, found } of await all()) {
         // A crash can leave batches without a visit. Those go by the age of the file.

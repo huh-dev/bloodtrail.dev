@@ -4,6 +4,14 @@ import type { StoredBatch, StoredVisit } from './visits.ts';
 /** What `Storage.update` should save, or null to save nothing. */
 export type Change = (found: StoredVisit | null) => { visit: StoredVisit; batch: StoredBatch | null } | null;
 
+/** What is picked in the dashboard, for everyone. */
+export interface Settings {
+  /** Whether visits with only steps are saved. */
+  keepSteps?: boolean;
+  /** Visits are deleted after this many days. */
+  keepDays?: number;
+}
+
 /**
  * Where recordings are kept. bloodtrail comes with `fileStorage` and `postgresStorage`; write your own
  * for anything else. Everything in it is plain JSON, and ids are always 32 hex digits.
@@ -24,4 +32,9 @@ export interface Storage {
   remove(id: string): Promise<boolean>;
   /** Deletes visits last heard from before `before`. */
   expire(before: number): Promise<void>;
+  /**
+   * The settings, after saving the ones it is given. `{}` when none were ever saved, and null when there is nowhere to
+   * keep them. Can be left out: then they are only set in code.
+   */
+  settings?(change?: Settings): Promise<Settings | null>;
 }

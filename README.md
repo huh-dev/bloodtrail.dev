@@ -141,6 +141,8 @@ A moment is an error, a request that failed on your server, a rage click, a mess
 
 Until there is a moment, the page and what happens on it stay in the visitor's browser, and what is too old is thrown away. Only the steps are sent, such as pages and clicks, so the dashboard still counts every visit. A visit without a moment has its steps and no replay, and `visit.replay` says `'none'`. The dashboard lists those by themselves, under "steps".
 
+To not save those at all, pick that in the settings of the dashboard, or set `keepSteps: false` on the [server](#server). Their steps then wait in the visitor's browser, and are only sent if something happens after all. The dashboard cannot count such visits.
+
 You can record all of one page and only the moments of another: `record={pathname === '/checkout' ? 'all' : 'moments'}`.
 
 **Consent.** Nothing is recorded until you call `start()` or `enabled` is true. If you need consent, wait for it: `<BloodtrailRecorder enabled={hasConsent} />`.
@@ -233,12 +235,13 @@ You still have to tell your visitors, and in many places ask them. That part is 
 | `authorize(request)` | required | Who may watch and delete |
 | `path` | `/api/bloodtrail` | Where the handler is mounted. Set the same `endpoint` in the browser |
 | `origins` | none | Other sites that may send recordings |
-| `keepDays` | 14 | Older visits are deleted, also from the trash |
+| `keepDays` | the dashboard's setting, 14 at first | Older visits are deleted, also from the trash |
 | `maxVisits` | 500 | No more than this are kept. The latest half always stays; of the older ones, those without a problem or a moment of your own go first |
 | `maxVisitBytes` | 20 MB | A longer visit stops being recorded |
+| `keepSteps` | the dashboard's setting | `false` saves nothing of a visit with [only steps](#all-of-it-or-only-the-moments) |
 | `sourceMap(script)` | none | Finds the source map of a script, so errors show [your own code](#source-maps) |
 
-It returns `handler`, and `visits({ user })`, `read(id)`, `remove(id)` and `sweep()` for your own code. Those do not call `authorize`. `visits` also returns those in the trash, which have `trashed`, and `remove` deletes for good. Old visits are deleted while there is traffic; if there might be none, call `sweep()` from a daily job.
+It returns `handler`, and `visits({ user })`, `read(id)`, `remove(id)`, `settings({ keepSteps, keepDays })` and `sweep()` for your own code. Those do not call `authorize`. `visits` also returns those in the trash, which have `trashed`, and `remove` deletes for good. Old visits are deleted while there is traffic; if there might be none, call `sweep()` from a daily job.
 
 Recording is open to anyone who can open your app, as with any analytics. Add your own rate limit to `POST /api/bloodtrail/trail` if you need one.
 
@@ -268,7 +271,7 @@ fileStorage('data')
 
 Keep the folder out of git and out of what your web server serves.
 
-**Postgres**, for serverless hosting or several servers. Run `postgresSchema` once as a migration:
+**Postgres**, for serverless hosting or several servers. Run `postgresSchema` once as a migration, and again if you have the tables from 0.1.1 or before: it adds one for the settings.
 
 ```ts
 import { postgresSchema, postgresStorage } from 'bloodtrail/server';
@@ -278,7 +281,7 @@ postgresStorage((text, params) => pool.query(text, params))
 
 **DigitalOcean Spaces, Wasabi or S3**, for one server process without a disk that stays: the docs have [a storage to copy into your app](https://bloodtrail.dev/docs/#buckets).
 
-**Anything else**: write an object with the five functions in [`Storage`](src/server/storage.ts).
+**Anything else**: write an object with the functions in [`Storage`](src/server/storage.ts).
 
 ## Updating
 
