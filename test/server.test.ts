@@ -87,6 +87,12 @@ test('half a line after a crash does no harm, and batches without a visit are cl
   assert.match(await readFile(join(dir, ID + '.json'), 'utf8'), /"clicks":2/);
 });
 
+test('what happened in the same millisecond stays in the order it was sent', async () => {
+  const batches = [10, 9, 2].map(n => ({ key: 'ab12cd34-' + n, steps: [], events: [{ type: 11, timestamp: 5, data: n }] }));
+  const { read } = app({ read: async () => ({ visit: {}, batches }) } as unknown as Storage);
+  assert.deepEqual((await read()).events.map(e => e.data), [2, 9, 10]);
+});
+
 test('a storage that fails gives a 500, not a crash', async t => {
   const log = t.mock.method(console, 'error', () => {});
   const { send } = app({ update: () => Promise.reject(new Error('disk full')) } as unknown as Storage);

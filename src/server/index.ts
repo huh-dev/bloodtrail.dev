@@ -121,9 +121,13 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
   async function read(id: string): Promise<Recording | null> {
     const found = validId(id) ? await storage.read(id) : null;
     if (!found) return null;
+    // Things in the same millisecond can be in two batches, and a storage gives those in any order.
+    const turn = (key: string) => Number(/\d+$/.exec(key)?.[0] ?? 0);
+    found.batches.sort((a, b) => turn(a.key) - turn(b.key));
+    const steps = found.batches.flatMap(b => b.steps).sort((a, b) => a.at - b.at);
     return {
       visit: found.visit,
-      steps: found.batches.flatMap(b => b.steps).sort((a, b) => a.at - b.at),
+      steps,
       events: found.batches.flatMap(b => b.events).sort((a, b) => a.timestamp - b.timestamp),
     };
   }
