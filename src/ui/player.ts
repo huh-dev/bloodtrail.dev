@@ -54,7 +54,7 @@ const BAR = 35;
 // Quiet stretches: over QUIET without an event or a step. EDGE is kept at both ends, and less than WORTH is not worth a jump.
 const QUIET = 10000, EDGE = 1000, WORTH = 3000;
 
-const WORDS = { page: 'opened ', click: 'clicked ', rage: 'kept clicking ', fill: 'filled in ', submit: 'sent ' };
+const WORDS = { page: 'opened ', click: 'clicked ', rage: 'kept clicking ', fill: 'filled in ', submit: 'sent ', request: 'was refused: ', moment: '' };
 const words = (s: Step) => s.kind === 'error' ? 'something broke' : s.kind === 'report' ? 'wrote ' + quote(s.text) : WORDS[s.kind] + s.text;
 
 /** Fills an element with a replay and its timeline. Give the element a height; it is at least 480px. */

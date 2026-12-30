@@ -1,7 +1,30 @@
-export type StepKind = 'page' | 'click' | 'rage' | 'error' | 'fill' | 'submit' | 'report';
+export type StepKind = 'page' | 'click' | 'rage' | 'error' | 'fill' | 'submit' | 'report' | 'request' | 'moment';
 
-/** One thing the visitor did, or that happened to them. `at` is the visitor's clock, in milliseconds. */
-export interface Step { at: number; kind: StepKind; text: string }
+/** One thing the visitor did, or that happened to them. A `moment` is one the app named itself, with `moment()`. `at` is the visitor's clock, in milliseconds. */
+export interface Step {
+  at: number;
+  kind: StepKind;
+  text: string;
+  /** What a request that failed was answered with. 0 is no answer, and -1 is that the visitor was offline. */
+  status?: number;
+  /** How long that request took, in milliseconds. `at` is when it failed. */
+  took?: number;
+  /** The calls that led to an error, as the browser words them. Missing if the last error with this text had the same. Empty if there were too many to tell. */
+  stack?: string;
+  /** The same calls in your own code, worked out with `sourceMap` when the visit is read. */
+  frames?: Frame[];
+}
+
+/** One call in a stack. */
+export interface Frame {
+  name: string;
+  file: string;
+  line: number;
+  column: number;
+  /** The line of code, and where in it the call is. Only with a source map. */
+  code?: string;
+  at?: number;
+}
 
 /** A page or a sign of trouble, for the small timeline in the list of visits. */
 export interface Mark { at: number; kind: StepKind }
@@ -35,9 +58,17 @@ export interface Visit {
   from: number;
   to: number;
   marks: Mark[];
+  /** How much of it can be played, when it was recorded with `record: 'moments'`. Missing when that is all of it. */
+  replay?: 'moments' | 'none';
+  /** When it was moved to the trash. Missing for a visit that is not there. */
+  trashed?: number;
 }
 
-/** An rrweb event. */
+/**
+ * What the recorder sent: rrweb's events for the pointer, the scrolling and what is typed, and events of its own
+ * for the page and its changes (`wire.ts`). Where rrweb has the masked `text` of a field, `data.stars` says how
+ * many stars it is. Older recordings are rrweb's events all through.
+ */
 export interface ReplayEvent { type: number; timestamp: number; data?: unknown }
 
 /** Everything needed to play a visit. */
