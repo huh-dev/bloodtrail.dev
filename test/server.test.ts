@@ -114,3 +114,40 @@ test('works behind node:http, compressed and mounted anywhere', async () => {
     assert.equal((await fetch(base + '/api/bloodtrail/visits')).status, 404);
   } finally { server.close(); server.closeAllConnections(); }
 });
+
+test('a request that failed is a problem when the server did, or did not answer', async () => {
+  const about = async (...steps: unknown[]) => {
+    const { send, list } = app(fileStorage(await folder()));
+    await send(batch('a1', { steps: [{ at: 1000, kind: 'click', text: 'Pay' }, ...steps] }));
+    const [v] = await list();
+    return [v!.errors, v!.after, v!.error, v!.marks.length];
+  };
+  const request = (at: number, text: string, status: unknown, took = 100) => ({ at, kind: 'request', text, status, took });
+  assert.deepEqual(await about(request(1100, 'post /api/pay', 500)), [1, 'Pay', 'POST /api/pay answered 500', 1]);
+  assert.deepEqual(await about(request(1100, 'GET /api/me', 0)), [1, 'Pay', 'GET /api/me got no answer', 1]);
+  // Often meant, a blocked tracker, and a visitor in a tunnel.
+  for (const s of [request(1100, 'GET /api/me', 401), request(1100, 'POST https://tracker.test/x', 0), request(1100, 'GET /api/me', -1)]) assert.deepEqual(await about(s), [0, '', '', 0]);
+  assert.equal((await about(request(1100, 'POST https://api.test/x', 503)))[0], 1);
+  // The error that came of it is the same problem, but a later one is not.
+  assert.deepEqual(await about(request(1100, 'POST /api/pay', 500), { at: 1110, kind: 'error', text: 'x' }, { at: 1120, kind: 'error', text: 'y' }), [2, 'Pay', 'POST /api/pay answered 500', 2]);
+  assert.equal((await about(request(1100, 'POST /api/pay', 500), { at: 2200, kind: 'error', text: 'x' }))[0], 2);
+  // An answer that took long is put down to the click it was for.
+  assert.equal((await about(request(13000, 'POST /api/pay', 504, 11900)))[1], 'Pay');
+  assert.equal((await about(request(13000, 'POST /api/pay', 504, 100)))[1], '');
+});
+
+test('the error that came of a request can be in the next batch', async () => {
+  const { send, list } = app(fileStorage(await folder()));
+  await send(batch('a1', { steps: [{ at: 1000, kind: 'request', text: 'GET /x', status: 500, took: 5 }] }));
+  await send(batch('a2', { steps: [{ at: 1005, kind: 'error', text: 'x' }] }));
+  assert.equal((await list())[0]!.errors, 1);
+});
+
+test('what a request and an error bring along is checked too', async () => {
+  const { send, read } = app(fileStorage(await folder()));
+  await send(batch('a1', { steps: [{ at: 1, kind: 'request', text: 'GET /x', status: '500', took: 'long', stack: 'x' }, { at: 2, kind: 'error', text: 'x', stack: 'y'.repeat(9999), status: 500, frames: [{ file: 'made up' }] }, { at: 3, kind: 'error', text: 'x', stack: 5 }] }));
+  const { steps } = await read();
+  assert.deepEqual(steps[0], { at: 1, kind: 'request', text: 'GET /x', status: 0, took: 0 });
+  assert.deepEqual([Object.keys(steps[1]!), steps[1]!.stack!.length], [['at', 'kind', 'text', 'stack'], 4000]);
+  assert.deepEqual(steps[2], { at: 3, kind: 'error', text: 'x' });
+});

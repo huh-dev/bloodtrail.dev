@@ -1,12 +1,15 @@
 // What the recorder sends, checked, and how it adds up to a visit. Nothing here touches storage.
+import { isBreak, requestWords } from '../broke.ts';
 import type { ReplayEvent, Step, StepKind, Visit } from '../types.ts';
 
-const MAX_TEXT = 300, MAX_REPORT = 500, MAX_STEPS = 2000;
+const MAX_TEXT = 300, MAX_REPORT = 500, MAX_STACK = 4000, MAX_STEPS = 2000;
 /** A break this soon after a click is put down to that click. */
 const SOON = 5000;
+/** An error this soon after a request that failed is what came of it: one problem, not two. */
+const CAME_OF = 1000;
 /** The list sends each visit's marks, so there are not endless ones. */
 export const MAX_MARKS = 60;
-const KINDS = new Set<unknown>(['page', 'click', 'rage', 'error', 'fill', 'submit', 'report']);
+const KINDS = new Set<unknown>(['page', 'click', 'rage', 'error', 'fill', 'submit', 'report', 'request']);
 
 /** What a storage keeps for each batch the recorder sent. */
 export interface StoredBatch { key: string; steps: Step[]; events: ReplayEvent[] }
@@ -19,6 +22,8 @@ export interface StoredVisit {
   bytes: number;
   /** The latest click, for `visit.after`. */
   clicked: Step | null;
+  /** When a request last failed, until the error that came of it. */
+  failed?: number;
 }
 
 export interface Batch extends StoredBatch { visit: string; user: string; browser: string; width: number }
@@ -38,7 +43,7 @@ function parse(text: string): unknown {
   try { return JSON.parse(text); } catch { return undefined; }
 }
 
-/** Reads a request body: a JSON line about the batch, then one rrweb event a line. Null if it is not ours. */
+/** Reads a request body: a JSON line about the batch, then one event a line. Null if it is not ours. */
 export function readBatch(body: string): Batch | null {
   const [first = '', ...lines] = body.split('\n');
   const head = parse(first);
@@ -48,7 +53,14 @@ export function readBatch(body: string): Batch | null {
   const steps: Step[] = [];
   for (const s of head.steps as unknown[]) {
     if (!isObject(s) || !KINDS.has(s.kind) || !isTime(s.at)) continue;
-    steps.push({ at: s.at, kind: s.kind as StepKind, text: cut(s.text, s.kind === 'report' ? MAX_REPORT : MAX_TEXT) });
+    const step: Step = { at: s.at, kind: s.kind as StepKind, text: cut(s.text, s.kind === 'report' ? MAX_REPORT : MAX_TEXT) };
+    if (step.kind === 'request') {
+      step.text = step.text.replace(/^\w+/, method => method.toUpperCase());
+      step.status = isTime(s.status) && s.status < 1000 ? Math.floor(s.status) : s.status === -1 ? -1 : 0;
+      step.took = isTime(s.took) ? s.took : 0;
+    }
+    if (step.kind === 'error' && typeof s.stack === 'string') step.stack = cut(s.stack, MAX_STACK);
+    steps.push(step);
   }
   const events: ReplayEvent[] = [];
   for (const line of lines) {
@@ -67,21 +79,24 @@ export function addBatch(found: StoredVisit | null, batch: Batch, got: number, b
     id: batch.visit, user: '', first: got, last: got, browser: batch.browser, width: batch.width, entry: '',
     pages: 0, clicks: 0, rages: 0, errors: 0, error: '', after: '', rage: '', reports: 0, report: '', from: 0, to: 0, marks: [],
   };
-  let clicked = found?.clicked ?? null;
+  let clicked = found?.clicked ?? null, failed = found?.failed;
   v.last = Math.max(v.last, got);
   if (batch.user) v.user = batch.user;
   for (const s of batch.steps) {
     if (!v.from || s.at < v.from) v.from = s.at;
     v.to = Math.max(v.to, s.at);
-    if ((s.kind === 'page' || s.kind === 'error' || s.kind === 'rage' || s.kind === 'report') && v.marks.length < MAX_MARKS) v.marks.push({ at: s.at, kind: s.kind });
+    const came = s.kind === 'error' && failed !== undefined && s.at - failed <= CAME_OF, broke = isBreak(s) && !came;
+    if (came) failed = undefined; else if (broke && s.kind === 'request') failed = s.at;
+    if ((broke || s.kind === 'page' || s.kind === 'rage' || s.kind === 'report') && v.marks.length < MAX_MARKS) v.marks.push({ at: s.at, kind: broke ? 'error' : s.kind });
     if (s.kind === 'page' && !v.pages++) v.entry = s.text;
     if (s.kind === 'click') { v.clicks++; clicked = s; }
     if (s.kind === 'rage' && !v.rages++) v.rage = s.text;
     if (s.kind === 'report') { v.reports++; v.report = s.text; }
-    if (s.kind === 'error' && !v.errors++) {
-      v.error = s.text;
-      v.after = clicked && clicked.at <= s.at && s.at - clicked.at <= SOON ? clicked.text : '';
+    if (broke && !v.errors++) {
+      v.error = s.kind === 'request' ? requestWords(s) : s.text;
+      // A slow answer counts from when it was asked for.
+      v.after = clicked && clicked.at <= s.at && s.at - (s.took ?? 0) - clicked.at <= SOON ? clicked.text : '';
     }
   }
-  return { visit: v, keys: [...found?.keys ?? [], batch.key], bytes: (found?.bytes ?? 0) + bytes, clicked };
+  return { visit: v, keys: [...found?.keys ?? [], batch.key], bytes: (found?.bytes ?? 0) + bytes, clicked, ...failed !== undefined && { failed } };
 }
