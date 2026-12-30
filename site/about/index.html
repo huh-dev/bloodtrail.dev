@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About bloodtrail</title>
+<meta name="description" content="bloodtrail is an open source session replay package. Recordings stay in your own storage, and what visitors type is masked in their browser.">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://bloodtrail.dev/about/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="About bloodtrail">
+<meta property="og:description" content="bloodtrail is an open source session replay package. Recordings stay in your own storage, and what visitors type is masked in their browser.">
+<meta property="og:url" content="https://bloodtrail.dev/about/">
+<meta property="og:image" content="https://bloodtrail.dev/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="bloodtrail: open source session replay for your app">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../logo/icon.svg">
+<link rel="apple-touch-icon" href="../logo/touch-icon.png">
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/openmono-cond-500.woff2" as="font" type="font/woff2" crossorigin>
+<style>@view-transition { navigation: auto; }</style>
+<link rel="expect" href="#main" blocking="render">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../pages.css">
+<script src="../copy.js" defer></script>
+<script src="../header.js" defer></script>
+<script src="../board.js" defer></script>
+<script src="../bleed.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <!-- The worn edges of the name and the stamps. -->
+  <filter id="plate" x="-6%" y="-6%" width="112%" height="112%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency=".06 .09" numOctaves="2" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="ink-2" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency=".06 .09" numOctaves="2" seed="27" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+</svg>
+<header>
+  <a class="lockup" href="../" aria-label="bloodtrail, front page"><svg viewBox="9 2 46 68" aria-hidden="true"><path fill-rule="evenodd" d="M15.42 40.94A6 6 0 0 1 17.1 45.1V53.9A3.1 3.1 0 0 0 23.3 53.9V49.5A2.4 2.4 0 0 1 28.1 49.5V66.1A3.9 3.9 0 0 0 35.9 66.1V49.5A2.4 2.4 0 0 1 40.7 49.5V59.9A3.1 3.1 0 0 0 46.9 59.9V45.1A6 6 0 0 1 48.58 40.94A23 23 0 1 0 15.42 40.94ZM22.2 13.8Q22.2 11.2 24.46 12.48L44.32 23.72Q46.58 25 44.32 26.28L24.46 37.52Q22.2 38.8 22.2 36.2Z"/></svg><span>Bloodtrail</span></a>
+  <nav aria-label="Site"><a href="../privacy/">privacy</a><a href="../about/" aria-current="page">about</a><a href="../docs/">docs</a><a class="tag" href="https://github.com/huh-dev/bloodtrail.dev" target="_blank" rel="noopener" aria-label="Star bloodtrail on GitHub, 0 stars so far"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.900 6.100 6.600.900-4.800 4.600 1.200 6.600L12 17.600l-5.900 3.200 1.200-6.600L2.500 9.600l6.600-.9Z"/></svg><span>0</span></a></nav>
+</header>
+
+<main id="main">
+  <section class="open">
+    <h1>A package, not a service</h1>
+    <p class="intro">When something breaks, bloodtrail shows you what the visitor did just before, inside your own app.</p>
+  </section>
+
+  <!-- The threads are drawn by board.js, which also lets you move the cards. -->
+  <div class="pinned">
+    <div class="told2">
+      <p class="hint"><b>move the cards.</b></p>
+      <button class="undo" id="board-undo" hidden>put them back</button>
+    </div>
+    <div class="board" id="board">
+      <svg aria-hidden="true"></svg>
+      <section class="card error" aria-label="The error message">
+        <p class="small">What you have</p>
+        <p class="what">TypeError: Cannot read properties of undefined (reading 'id')</p>
+      </section>
+      <section class="card photo" aria-label="What the visitor did">
+        <div class="snap" aria-hidden="true"><b>Checkout</b><i></i><i></i><span>Pay now</span></div>
+        <p>0:20, clicked Pay now 3 times</p>
+      </section>
+      <section class="card typed" aria-labelledby="h-typed">
+        <h2 id="h-typed">What people type</h2>
+        <p class="what" aria-hidden="true">*******************</p>
+        <p>It is masked in their browser, and no setting turns that off. <a href="../privacy/">What is recorded</a></p>
+      </section>
+      <section class="card own" aria-labelledby="h-own">
+        <h2 id="h-own">No account with us</h2>
+        <p>There is no bloodtrail server. Recordings go through your app into your own files or Postgres, and your sign-in decides who can watch.</p>
+      </section>
+      <section class="card days" aria-labelledby="h-days">
+        <h2 id="h-days">14 days</h2>
+        <p>That is how long a visit is kept, and no more than 500 of them, unless you change it.</p>
+      </section>
+      <section class="card consent" aria-labelledby="h-consent">
+        <h2 id="h-consent">Asking for consent</h2>
+        <p>That is up to you. bloodtrail waits until you start it.</p>
+      </section>
+      <section class="card none" aria-labelledby="h-none">
+        <h2 id="h-none">No analytics</h2>
+        <p>There are no funnels, heatmaps or visitor counts.</p>
+      </section>
+      <section class="card made" aria-labelledby="h-made">
+        <h2 id="h-made">What it is made of</h2>
+        <p><a href="https://github.com/rrweb-io/rrweb" target="_blank" rel="noopener">rrweb</a> plays the recordings back. The rest is bloodtrail’s own.</p>
+        <p>MIT is the licence, so you can use it in paid products too. The source is <a href="https://github.com/huh-dev/bloodtrail.dev" target="_blank" rel="noopener">on GitHub</a>.</p>
+        <p><a class="stamp" href="../docs/">Get started</a></p>
+      </section>
+    </div>
+    <p class="said" id="board-keys">The arrow keys move this card.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="ways">
+    <nav aria-label="More pages"><a href="../docs/">docs</a><a href="../privacy/">privacy</a><a href="../about/">about</a><a href="https://github.com/huh-dev/bloodtrail.dev" target="_blank" rel="noopener">github</a></nav>
+    <p>open source under MIT. we wrote the recorder, and <a href="https://github.com/rrweb-io/rrweb" target="_blank" rel="noopener">rrweb</a> draws the replays.</p>
+  </div>
+  <!-- Drawn by bleed.js. -->
+  <div class="bleed" id="bleed" aria-hidden="true"><div class="pic"><canvas></canvas></div></div>
+</footer>
+<p class="said" id="said" role="status"></p>
+</body>
+</html>
