@@ -108,24 +108,39 @@
     </div>
   </section>
 
-  <section class="band" id="masking" aria-labelledby="h-masking">
+  <section class="band" id="weight" aria-labelledby="h-weight">
     <div class="rail">
-      <h2 id="h-masking">typing is masked</h2>
-      <p>the recorder swaps every character for a star in the browser. the server never gets the real one.</p>
+      <h2 id="h-weight">Lighter than Sentry</h2>
+      <p>your visitors download 13 kB. Sentry with replay is 79 kB.</p>
+      <p><a class="go" href="docs/#how-it-records">how it records</a></p>
     </div>
     <div>
-      <p class="say">a checkout form. <b>type in it.</b></p>
-      <div class="mask">
-        <span class="dim">they type</span><span class="dim">you get</span>
-        <label>Name <input value="Ida Holm" autocomplete="off"></label><output>********</output>
-        <label>Email <input value="ida@post.example" autocomplete="off" inputmode="email" spellcheck="false"></label><output>****************</output>
-        <label>Card number <input value="4242 4242 4242" autocomplete="off" inputmode="numeric"></label><output>**************</output>
+      <div class="tabs" id="measures" role="group" aria-label="What to compare">
+        <button aria-pressed="true" data-by="size">download</button>
+        <button aria-pressed="false" data-by="start">work at start</button>
+        <button aria-pressed="false" data-by="visit">work while recording</button>
+        <button aria-pressed="false" data-by="large">large page</button>
+        <button aria-pressed="false" data-by="frozen">time frozen</button>
+        <button aria-pressed="false" data-by="sent">data sent</button>
       </div>
-      <p class="dim">text on the page is recorded, unless you mark it.</p>
-      <dl class="facts tags">
-        <dt><code>&lt;p <span class="red">data-trail-mask</span>&gt;</code></dt><dd>hides the text</dd>
-        <dt><code>&lt;div <span class="red">data-trail-block</span>&gt;</code></dt><dd>leaves the element out</dd>
-      </dl>
+      <p class="hint" role="status"><span id="measure">scripts the visitor downloads.</span> <b>shorter is better.</b></p>
+      <!-- Measured, not estimated: how is written below. site.js sorts them by the others. -->
+      <ol class="bars" id="bars">
+        <li class="us" data-size="13" data-start="15" data-visit="66" data-large="116" data-frozen="69" data-sent="35" style="--part: 6.3%"><span>bloodtrail</span> <div class="bar"><i></i><b>13 kB</b> <span class="times"></span></div></li>
+        <li data-size="28" data-start="86" data-visit="351" data-large="1048" data-frozen="117" data-sent="158" style="--part: 13.5%"><span>Clarity</span> <div class="bar"><i></i><b>28 kB</b> <span class="times">2.2× as much</span></div></li>
+        <li data-size="79" data-start="76" data-visit="971" data-large="4703" data-frozen="4611" data-sent="200" style="--part: 38.2%"><span>Sentry</span> <div class="bar"><i></i><b>79 kB</b> <span class="times">6.1× as much</span></div></li>
+        <li data-size="82" data-start="75" data-visit="171" data-large="399" data-frozen="778" data-sent="180" style="--part: 39.6%"><span>OpenReplay</span> <div class="bar"><i></i><b>82 kB</b> <span class="times">6.3× as much</span></div></li>
+        <li data-size="84" data-start="87" data-visit="209" data-large="721" data-frozen="1002" data-sent="55" style="--part: 40.6%"><span>Datadog</span> <div class="bar"><i></i><b>84 kB</b> <span class="times">6.5× as much</span></div></li>
+        <li data-size="207" data-start="163" data-visit="561" data-large="1219" data-frozen="991" data-sent="151" style="--part: 100.0%"><span>PostHog</span> <div class="bar"><i></i><b>207 kB</b> <span class="times">16× as much</span></div></li>
+      </ol>
+      <details class="how">
+        <summary>how this was measured</summary>
+        <p>the download is every script the visitor gets with replay turned on, gzipped. npm packages of 30 december 2026, built with esbuild: bloodtrail 0.1.0, clarity-js 0.8.78, @sentry/browser 11.30.0, @openreplay/tracker 20.0.1, @datadog/browser-rum 7.22.0, and posthog-js 1.467.17 without surveys.</p>
+        <p>work is time on the page's main thread, on top of the same page with no recorder. it is the middle of nine runs of one scripted visit, in headless Chrome on an M3 Pro slowed four times. the page lists 300 products, and the list is drawn again five times.</p>
+        <p>the large page lists 1,500 products, and the list is drawn again three times. time frozen is measured there: what every task over 50 ms takes beyond those 50, when the page cannot answer a click. the longest single freeze was 77 ms with bloodtrail, 81 ms with Clarity and 1,851 ms with Sentry.</p>
+        <p>data sent is what had left the browser at the end of the visit to the page with 300 products, as each tool compresses it by default. all of it was measured on 30 december 2026.</p>
+        <p>Sentry, Datadog and PostHog also do things bloodtrail does not, such as monitoring and analytics.</p>
+      </details>
     </div>
   </section>
 

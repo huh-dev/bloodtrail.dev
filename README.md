@@ -5,7 +5,7 @@
 [Website](https://bloodtrail.dev) · [Docs](https://bloodtrail.dev/docs/) · [Privacy](https://bloodtrail.dev/docs/privacy/) · [Report a bug](https://github.com/huh-dev/bloodtrail.dev/issues)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-DC1F3A)](LICENSE)
-![Recorder: 11 kB gzipped](https://img.shields.io/badge/recorder-11_kB_gzipped-DC1F3A)
+![Recorder: 13 kB gzipped](https://img.shields.io/badge/recorder-13_kB_gzipped-DC1F3A)
 
 </div>
 
