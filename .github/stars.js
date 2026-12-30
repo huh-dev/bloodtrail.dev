@@ -1,5 +1,5 @@
 // Writes the number of stars on GitHub into the tag in the header of every page of the site: node .github/stars.js
-// stars.yml runs it every day. The page never asks GitHub itself, since that would send it every visitor's address.
+// deploy.yml runs it on what it sends to the server, and the 0 in the repo stays. The page never asks GitHub itself, since that would send it every visitor's address.
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

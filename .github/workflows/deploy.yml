@@ -1,11 +1,16 @@
-# Every push to main that changes the site is put live on the server. The server side is deploy/bloodtrail-deploy.
+# Every push to main that changes the site is put live on the server, and so is a new star, for the number in the header.
+# The server side is deploy/bloodtrail-deploy.
 name: Deploy
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/deploy.yml']
-  # Also how stars.yml puts a new number of stars live: a push made by a workflow does not start another one.
+    paths: ['site/**', '.github/stars.js', '.github/workflows/deploy.yml']
+  # Someone gave the repo a star. GitHub does not tell when one is taken back, so the number is also looked up once a day.
+  watch:
+    types: [started]
+  schedule:
+    - cron: '23 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,6 +34,10 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+
+      # Only in the pages that are sent, so the number is never committed.
+      - run: node .github/stars.js
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
 
       # Links, ids and headers. It needs no packages, and there is nothing to build.
       - run: node --test test/site.test.ts
