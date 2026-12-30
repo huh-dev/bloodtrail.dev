@@ -73,6 +73,18 @@ export function readBatch(body: string): Batch | null {
   };
 }
 
+/** Something went wrong in it. */
+const matters = (v: Visit) => v.errors + v.rages + v.reports > 0;
+
+/**
+ * The visits there is no room for, out of all of them, latest first. The latest half always stays, since those can
+ * still be going on. In the rest of the room, visits with a problem go before others.
+ */
+export function overLimit(visits: Visit[], max: number): Visit[] {
+  const half = Math.ceil(max / 2), rest = visits.slice(half), first = (v: Visit) => matters(v) && !v.trashed;
+  return [...rest.filter(first), ...rest.filter(v => !first(v))].slice(max - half);
+}
+
 /** The visit with one more batch counted in. */
 export function addBatch(found: StoredVisit | null, batch: Batch, got: number, bytes: number): StoredVisit {
   const v: Visit = found ? { ...found.visit, marks: [...found.visit.marks] } : {

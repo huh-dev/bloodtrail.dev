@@ -68,8 +68,6 @@ export function postgresStorage(query: Query): Storage {
       return { visit: parse<Visit>(row.visit), batches: batches.map(r => parse<StoredBatch>(r.batch)) };
     },
     remove: async id => (await rows('delete from bloodtrail_visits where id = $1 returning id', [id])).length > 0,
-    async expire(before, keep) {
-      await rows('delete from bloodtrail_visits where last < $1 or id in (select id from bloodtrail_visits order by last desc offset $2)', [before, keep]);
-    },
+    async expire(before) { await rows('delete from bloodtrail_visits where last < $1', [before]); },
   };
 }

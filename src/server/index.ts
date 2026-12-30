@@ -1,6 +1,6 @@
 import type { Recording, Visit } from '../types.ts';
 import type { Storage } from './storage.ts';
-import { addBatch, readBatch, validId } from './visits.ts';
+import { addBatch, overLimit, readBatch, validId } from './visits.ts';
 
 export { fileStorage } from './files.ts';
 export { postgresSchema, postgresStorage, type Query } from './postgres.ts';
@@ -19,7 +19,7 @@ export interface BloodtrailOptions {
   origins?: string[];
   /** Visits are deleted after this many days. Default 14. */
   keepDays?: number;
-  /** Only this many visits are kept, the latest ones. Default 500. */
+  /** Only this many visits are kept. When there are more, older ones without a problem go first. Default 500. */
   maxVisits?: number;
   /** The most a single visit may take up. Default 20 MB. */
   maxVisitBytes?: number;
@@ -77,7 +77,8 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
 
   async function sweep() {
     swept = Date.now();
-    await storage.expire(swept - keepDays * DAY, maxVisits);
+    await storage.expire(swept - keepDays * DAY);
+    for (const v of overLimit(await storage.list(), maxVisits)) await storage.remove(v.id);
   }
   const sweepSometimes = async () => { if (Date.now() - swept > SWEEP_EVERY) await sweep(); };
 

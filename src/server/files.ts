@@ -72,13 +72,12 @@ export function fileStorage(dir: string): Storage {
       return { visit: found.visit, batches: [...seen.values()] };
     }),
     remove: id => turn(id, () => drop(id)),
-    async expire(before, keep) {
-      const known = await Promise.all((await all()).map(async ({ id, found }) => ({
+    async expire(before) {
+      for (const { id, found } of await all()) {
         // A crash can leave batches without a visit. Those go by the age of the file.
-        id, last: found?.visit.last ?? (await orNull(stat(batches(id))))?.mtimeMs ?? 0,
-      })));
-      known.sort((a, b) => b.last - a.last);
-      for (const [i, { id, last }] of known.entries()) if (i >= keep || last < before) await turn(id, () => drop(id));
+        const last = found?.visit.last ?? (await orNull(stat(batches(id))))?.mtimeMs ?? 0;
+        if (last < before) await turn(id, () => drop(id));
+      }
     },
   };
 }

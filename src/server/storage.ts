@@ -22,6 +22,6 @@ export interface Storage {
   read(id: string): Promise<{ visit: Visit; batches: StoredBatch[] } | null>;
   /** Deletes a visit and its batches. False if there was none. */
   remove(id: string): Promise<boolean>;
-  /** Deletes visits last heard from before `before`, and all but the latest `keep`. */
-  expire(before: number, keep: number): Promise<void>;
+  /** Deletes visits last heard from before `before`. */
+  expire(before: number): Promise<void>;
 }

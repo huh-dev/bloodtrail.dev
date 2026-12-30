@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Storage } from '../src/server/index.ts';
-import { app, batch, ID, OTHER } from './helpers.ts';
+import { app, batch, ID, OTHER, STEPS } from './helpers.ts';
 
 /** What every storage has to do. */
 export function testStorage(make: () => Promise<Storage>) {
@@ -84,6 +84,15 @@ export function testStorage(make: () => Promise<Storage>) {
     t.mock.timers.tick(86400e3 - 1500);
     // Without anyone calling sweep.
     assert.deepEqual((await list()).map(v => v.id), [ids[2]]);
+  });
+
+  test('over the limit, visits with a problem stay longer than others, and the latest half always stays', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+    const { send, list, call, trail } = app(await make(), { maxVisits: 4 }), id = (c: string) => c.repeat(32);
+    for (const c of 'abcdef') { await send(batch('x', { visit: id(c), steps: 'abc'.includes(c) ? STEPS : STEPS.slice(0, 2) })); t.mock.timers.tick(1000); }
+    await call('PATCH', '/visits/' + id('b'), { cookie: 'admin' }, '{"trashed":true}');
+    await trail.sweep();
+    assert.deepEqual((await list()).map(v => v.id[0]), ['f', 'e', 'c', 'a']);
   });
 
   test('a visit stops at its limit, and keeps what it had', async () => {
