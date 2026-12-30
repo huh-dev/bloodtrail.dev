@@ -3,6 +3,7 @@ import { bloodChart, dayName } from './blood.ts';
 import { icon, LOGO, type IconName } from './icons.ts';
 import { SHORTCUTS, shortcuts } from './keys.ts';
 import { mountPlayer } from './player.ts';
+import { daysToPick, drawKept, pictures, SETTINGS, type Limits, type Rules } from './settings.ts';
 import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
 import { TOAST, toasts } from './toast.ts';
@@ -58,20 +59,14 @@ const HTML = `<aside class="side">
   <p class="down" id="down" role="status" hidden></p>
   <div class="crumb"><button class="btn quiet icon" id="fold" aria-controls="panel">${icon('panel')}</button><p class="cut"><span class="soft" id="where"></span><span id="what"></span></p></div>
   <section id="overview" aria-label="Overview" tabindex="-1" hidden>
-    <div class="band"><div><h2 class="lede" id="lede"></h2><p class="soft" id="span"></p><p class="soft" id="cut-off" hidden>older ones are not counted. <code>keepDays</code> and <code>maxVisits</code> on the server say how many are kept.</p><p class="key" aria-hidden="true"><span><i class="all"></i>all visits</span><span><i></i>with a problem</span></p></div><div class="well" id="chart"></div></div>
+    <div class="band"><div><h2 class="lede" id="lede"></h2><p class="soft" id="span"></p><p class="soft" id="cut-off" hidden>older ones are not counted. the settings say how many are kept.</p><p class="soft" id="no-steps" hidden>visits with only steps are not saved, so they are not counted.</p><p class="key" aria-hidden="true"><span><i class="all"></i>all visits</span><span><i></i>with a problem</span></p></div><div class="well" id="chart"></div></div>
     <div class="band"><div><h3 class="cap">Problems</h3><p class="soft">the same trouble in many visits, most often first.</p><button class="link" id="all-problems">see all problems</button></div><div id="o-problems"></div></div>
     <div class="band"><div><h3 class="cap">Latest replays</h3><button class="link" data-page="replays">see all replays</button></div><div id="o-visits"></div></div>
   </section>
   <section class="watch" id="watch" aria-label="Replays" tabindex="-1" hidden>
     <div class="open"><button class="btn quiet" id="close">${icon('left')}<span id="close-to"></span></button><div class="view" id="view"></div></div>
   </section>
-  <section class="page" id="settings" tabindex="-1" aria-label="Settings" hidden><div class="head"><h2 class="cap">Settings</h2><p class="soft">for you, in this browser.</p></div><div>
-    <div class="set"><span>theme</span><div class="seg" id="s-theme" role="group" aria-label="Theme"><button data-value="">as the app</button><button data-value="dark">dark</button><button data-value="light">light</button></div></div>
-    <div class="set"><span>blood</span><div class="seg" id="s-blood" role="group" aria-label="Blood"><button data-value="">on</button><button data-value="off">off</button></div></div>
-    <div class="set"><span>shortcuts</span><div><div class="seg" id="s-keys" role="group" aria-label="Shortcuts"><button data-value="">on</button><button data-value="off">off</button></div><button class="link" id="which-keys">see all shortcuts</button></div></div>
-    <div class="set"><span>visits are kept</span><p>as long as <code>keepDays</code> and <code>maxVisits</code> on the server say.</p></div>
-    <div class="set"><span>what people type</span><p>masked in their browser, before it is sent.</p></div>
-  </div></section>
+  ${SETTINGS}
   <section class="page" id="empty" tabindex="-1" aria-label="No visits yet" hidden><h2 class="cap">No visits yet</h2><p class="soft">open your app, and your visit shows up here. nothing? check that it calls <code>start()</code>.</p></section>
   <section id="loading" aria-hidden="true" hidden>${[290, 170, 230].map(h => `<div class="band"><div><div class="sk" style="height:22px;width:70%"></div></div><div class="sk" style="height:${h}px"></div></div>`).join('')}</section>
 </div>
@@ -104,7 +99,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   toss.innerHTML = icon('bin'); toss.setAttribute('aria-label', 'Move to the trash');
   tool.append(toss, restore, forever);
   /** Every visit the server has, those that are not in the trash, and those that are, the latest thrown away first. */
-  let visits: Visit[] | null = null, since = 0, live: Visit[] = [], trashed: Visit[] = [];
+  let visits: Visit[] | null = null, since = 0, limits: Limits = {}, rules: Rules | undefined, live: Visit[] = [], trashed: Visit[] = [];
   /** Whether the list shows the trash. */
   let binned = false, refused = false, page: Page = 'overview', current: string | null = null;
   let day: Day | null = null, only: '' | 'problems' | 'steps' = '', group: { key: string; name: string } | null = null, groups: Group[] = [], shown: Visit[] = [], picked = sieve();
@@ -121,6 +116,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   });
   const chart = bloodChart($('chart'), one => { day = one; group = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = ''; turn('replays'); });
   chart.setBlood(!mine.blood);
+  const shots = pictures($('settings'));
 
   function keys() { return !mine.keys && !$<HTMLDialogElement>('help').open; }
   /** The dot on the open visit's line. */
@@ -186,7 +182,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     const whole = live.filter(v => v.last >= since), days = daysOf(whole), all = days.reduce((n, d) => n + d.all, 0), bad = days.reduce((n, d) => n + d.bad, 0);
     const more = fill('lede', [all, bad], () => { const n = make('span', 'n', String(bad)), text = make('span'); text.append(n, ` of ${all} ${all === 1 ? 'visit' : 'visits'} hit a problem`); return [text]; });
     if (more && !still.matches) $('lede').querySelector('.n')!.animate([{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)' });
-    $('span').textContent = span() + '.'; $('cut-off').hidden = !short();
+    $('span').textContent = span() + '.'; $('cut-off').hidden = !short(); $('no-steps').hidden = rules?.keepSteps !== false;
     chart.show(whole, since);
     drawProblems(minute, groups.slice(0, 5));
     const watchable = live.filter(v => v.replay !== 'none'), latest = (watchable.length ? watchable : live).slice(0, 5);
@@ -288,6 +284,21 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   }
   function crumb(of: string | undefined) { $('where').textContent = of ? (binned ? 'trash' : page) + ' / ' : ''; $('what').textContent = of ?? (binned ? 'trash' : page); }
 
+  function drawSettings(minute: number) {
+    $('kept').hidden = refused;
+    $('keeping').hidden = refused || !rules;
+    if (rules) {
+      const { keepSteps, fixed } = rules, { keepDays } = limits, set = (name: string) => fixed.includes(name) ? `set with ${name} on the server.` : 'for everyone, not only for you.';
+      fill('s-days', daysToPick(keepDays), () => daysToPick(keepDays).map(n => { const b = make('button', '', n ? many(n, 'day') : 'never'); b.dataset.value = String(n ?? ''); return b; }));
+      for (const [id, name, value] of [['s-steps', 'keepSteps', keepSteps ? 'on' : 'off'], ['s-days', 'keepDays', String(keepDays ?? '')]] as const) {
+        for (const b of $(id).children as HTMLCollectionOf<HTMLButtonElement>) { b.setAttribute('aria-pressed', String(b.dataset.value === value)); b.disabled = fixed.includes(name); }
+      }
+      $('keep-about').textContent = (keepSteps ? 'when only the moments are recorded, a visit without one is saved as its pages and clicks. ' : 'when only the moments are recorded, a visit without one is not saved and not counted. those already saved stay until they are too old. ') + set('keepSteps');
+      $('days-about').textContent = 'for good, also from the trash. ' + set('keepDays');
+    }
+    fill('kept', [visits && minute, limits, rules, visits?.map(v => [v.id, v.last, !!v.trashed])], () => drawKept(visits, limits, rules?.fixed.includes('keepDays')));
+  }
+
   function draw() {
     live = (visits ?? []).filter(v => !v.trashed);
     trashed = (visits ?? []).filter(v => v.trashed).sort((a, b) => b.trashed! - a.trashed!);
@@ -308,9 +319,10 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     lay();
     if (lost && !root.activeElement?.checkVisibility()) $(on || 'main').focus({ preventScroll: true });
     crumb(page === 'overview' ? span().replace('in the ', '') : page === 'replays' && open ? who(open) : undefined);
-    if (!visits) return;
     // Times are in minutes, so a list is new once a minute.
     const minute = Math.floor(Date.now() / 60000);
+    if (on === 'settings') drawSettings(minute);
+    if (!visits) return;
     const bad = live.filter(troubleOf).length;
     $('count').textContent = String(bad); $('count').hidden = !bad;
     $('nav').querySelector('[data-page=replays]')!.setAttribute('aria-label', 'replays' + (bad ? ', ' + bad + ' with a problem' : ''));
@@ -367,9 +379,9 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     // What was on its way while someone changed the list would undo that here for a moment.
     const before = edits, first = !visits;
     try {
-      const got = await get(base + '/visits', signal) as { visits: Visit[]; since: number };
+      const got = await get(base + '/visits', signal) as { visits: Visit[]; since: number; settings?: Rules } & Limits;
       if (saving || before !== edits) return;
-      visits = got.visits; since = got.since;
+      visits = got.visits; since = got.since; limits = { keepDays: got.keepDays, maxVisits: got.maxVisits }; rules = got.settings;
     } catch (e) {
       if (signal.aborted) return;
       const status = statusOf(e);
@@ -530,6 +542,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     } else return false;
     return true;
   });
+  $('kept').addEventListener('click', e => { if ((e.target as Element).closest('#to-trash')) $('folder').click(); });
   $('which-keys').addEventListener('click', () => help.showModal());
   $('help-close').addEventListener('click', () => help.close());
   // A press on what is around it.
@@ -609,13 +622,44 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
 
   function paint() {
     const theme = mine.theme ?? appTheme;
-    view.setTheme(theme); player.setTheme(theme); chart.dye();
+    view.setTheme(theme); player.setTheme(theme); chart.dye(); shots.dye();
     for (const [id, value] of [['s-theme', mine.theme], ['s-blood', mine.blood], ['s-keys', mine.keys]] as const) for (const b of $(id).children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.value === (value ?? '')));
   }
   $('s-theme').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { mine.theme = (b.dataset.value || undefined) as Theme | undefined; keep(mine); paint(); } });
   $('s-blood').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { mine.blood = (b.dataset.value || undefined) as Kept['blood']; keep(mine); chart.setBlood(!mine.blood); paint(); } });
+  $('s-steps').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) keepSteps(b.dataset.value === 'on'); });
+  function keepSteps(keep: boolean) {
+    if (rules && rules.keepSteps !== keep) void set({ keepSteps: keep }, keep ? 'visits with only steps are saved.' : 'visits with only steps are not saved any more.');
+  }
+  $('s-days').addEventListener('click', e => {
+    const b = (e.target as Element).closest('button'), days = Number(b?.dataset.value);
+    if (!b || !days || days === limits.keepDays) { calm(); return; }
+    // Fewer days can be the end of some visits, so that is asked first.
+    const lost = (visits ?? []).filter(v => v.last < Date.now() - days * 86400e3).length;
+    if (lost && !sure(b, `delete ${many(lost, 'visit')}?`)) return;
+    calm();
+    void set({ keepDays: days }, `visits are deleted after ${many(days, 'day')}.`);
+  });
+  /** Changes a setting for everyone. It shows at once, and is put back if the server does not agree. */
+  async function set(change: { keepSteps?: boolean; keepDays?: number }, done: string) {
+    const was = rules, had = limits;
+    if (!was || saving) return;
+    rules = { ...was, ...change.keepSteps !== undefined && { keepSteps: change.keepSteps } };
+    limits = { ...had, ...change.keepDays && { keepDays: change.keepDays } };
+    draw();
+    try { await ask('PATCH', '/settings', change); } catch (e) {
+      if (signal.aborted) return;
+      rules = was; limits = had;
+      draw();
+      fail(statusOf(e) === 409 ? 'this is set on the server.' : 'could not save the setting. try again in a moment.');
+      return;
+    }
+    if (signal.aborted) return;
+    say(done);
+    void refresh();
+  }
   $('s-keys').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) { mine.keys = (b.dataset.value || undefined) as Kept['keys']; keep(mine); paint(); lay(); } });
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => chart.dye(), { signal });
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { chart.dye(); shots.dye(); }, { signal });
 
   $('fold').addEventListener('click', () => { mine.panel = mine.panel ? undefined : 'off'; keep(mine); lay(); mark(); });
   const room = new ResizeObserver(() => { lay(true); if (on === 'watch') mark(); });
@@ -632,6 +676,6 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       if (id) { choose(id, false); watch(id); } else { choose(null, false); turn('overview'); }
     },
     setTheme(theme) { appTheme = theme; paint(); },
-    destroy() { clearInterval(timer); calm(); hush(); room.disconnect(); chart.close(); player.destroy(); view.close(); },
+    destroy() { clearInterval(timer); calm(); hush(); room.disconnect(); chart.close(); shots.close(); player.destroy(); view.close(); },
   };
 }

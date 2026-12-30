@@ -186,9 +186,13 @@ export const PLAYER = `.app { padding: var(--inset, 16px); }
   .knob::before { transition: none; }
 }`;
 
+/** The grounds of the dashboard, also for the pictures of it in the settings. */
+const DARK = '--ground: #0a0a0a; --sheet: #181615; --box: #1d1b1a; --lift: #262321; --bar: #322f2c; --hair: #2b2826;';
+const LIGHT = '--ground: #f3f0ec; --sheet: #fff; --box: #f6f4f1; --lift: #ece8e3; --bar: #e0dbd4; --hair: #e4dfd8;';
+
 export const DASHBOARD = `/* The rail is on the ground. The panel and the page are two sheets that lie on it, and the player takes over their colours. */
-:host { --sheet: #181615; --box: #1d1b1a; --lift: #262321; --bar: #322f2c; --hair: #2b2826; --round: 8px; }
-:host([data-theme=light]) { --ground: #f3f0ec; --sheet: #fff; --box: #f6f4f1; --lift: #ece8e3; --bar: #e0dbd4; --hair: #e4dfd8; }
+:host { ${DARK} --round: 8px; }
+:host([data-theme=light]) { ${LIGHT} }
 .panel, .main { --ground: var(--sheet); margin: 8px 8px 8px 0; border-radius: 12px; background: var(--ground); overflow: hidden; }
 .view > * { --ground: inherit; --box: inherit; --lift: inherit; --bar: inherit; }
 .app { flex-direction: row; }
@@ -400,15 +404,56 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .view { --least: 0; --inset: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #close { display: none; }
 
-/* Settings, and what to say when there is nothing. */
+/* What to say when there is nothing. */
 .page { display: grid; grid-template-columns: minmax(0, 860px); gap: 12px; align-content: start; padding: 14px 28px 40px; }
 /* The line above says it, except on a phone. */
-.page .head .cap { display: none; }
+.page .head { display: none; }
 .page p { text-wrap: pretty; }
-.set { display: grid; grid-template-columns: 22ch minmax(0, 1fr); gap: 4px 20px; padding-bottom: 24px; }
-.set > :first-child { color: var(--ink-2); }
-.set .seg { margin: 0; }
-.set .link { margin-top: 8px; }
+
+/* The settings. Everything lies on the same columns, so the edges of one row are those of the next. */
+#settings { --between: 20px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 40px var(--between); }
+#settings .cap { margin-bottom: 14px; }
+.six { grid-column: span 6; }
+.four { grid-column: span 4; }
+.two { grid-column: span 2; display: grid; gap: 28px var(--between); align-content: start; }
+#settings .top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
+#settings .seg { margin: 0; }
+#settings .link { display: block; margin: 8px 0 0; padding: 4px 0; }
+/* Small pictures to pick from. */
+.pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--between); }
+.four .pics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pic { padding: 0; border: 0; border-radius: var(--round); background: none; color: var(--ink-2); text-align: left; cursor: pointer; transition: color .15s; }
+.pic:hover, .pic[aria-pressed=true] { color: var(--ink); }
+.pic:focus-visible { outline-offset: 8px; }
+.shot { position: relative; display: block; aspect-ratio: 2; max-height: 300px; margin-bottom: 12px; border-radius: var(--round); outline: 2px solid transparent; outline-offset: 3px; background: var(--box); overflow: hidden; transition: outline-color .15s; }
+.pic:hover .shot { outline-color: var(--line-lit); }
+.pic[aria-pressed=true] .shot { outline-color: var(--red); }
+.shot .well { height: auto; pointer-events: none; }
+.shot > .well { position: absolute; inset: 14px; }
+.shot .day i { bottom: 0; }
+.mini { position: absolute; inset: 0; display: flex; padding: 8px 8px 8px 0; color-scheme: dark; ${DARK} background: var(--ground); }
+.mini[data-look=light] { color-scheme: light; ${LIGHT} }
+.mini + .mini { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
+.m-side { flex: none; width: 34px; display: flex; flex-direction: column; align-items: center; gap: 11px; padding-top: 6px; }
+.m-side i { width: 12px; height: 10px; border-radius: 3px; background: var(--bar); }
+.m-side i:first-child { height: 14px; background: var(--red); }
+.m-sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 14px; border-radius: 7px; background: var(--sheet); }
+.m-sheet > b, .m-sheet > i { flex: none; height: 6px; border-radius: 3px; background: var(--lift); }
+.m-sheet > b { width: 46%; height: 9px; background: var(--bar); }
+.m-sheet .well { flex: 1; min-height: 0; }
+/* What the server keeps. */
+#kept { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px var(--between); }
+.seg button:disabled { cursor: default; }
+.seg button:disabled:not([aria-pressed=true]) { opacity: .5; }
+#keeping { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px var(--between); }
+#keeping > :last-child { grid-column: span 2; }
+#keeping p { max-width: 68ch; margin-top: 12px; }
+.seg button.sure { color: var(--red-text); }
+#kept .lede { font-size: 26px; margin-top: -4px; }
+#kept .top .cap { margin: 0; }
+.bone { display: inline-block; max-width: 100%; height: 1em; border-radius: 4px; vertical-align: -.15em; }
+.room { height: 8px; margin: 10px 0 12px; border-radius: 3px; background: var(--bar); }
+.room i { display: block; height: 100%; background: var(--ink-2); filter: url(#ink); }
 
 /* The shortcuts, over everything. */
 .help { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 14px 28px 28px; border: 0; border-radius: 12px; background: var(--sheet); color: var(--ink); overflow: auto; }
@@ -424,8 +469,18 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
 @container (max-width: 1000px) {
   .panel { width: 264px; }
   .lede { font-size: 28px; }
+  .m-sheet > i:last-child { display: none; }
 }
-/* A phone. The pages move to the top, and a visit opens in place of the list. */
+@container (max-width: 920px) {
+  .four, .two { grid-column: span 6; }
+  #keeping { grid-template-columns: minmax(0, 1fr); }
+  #keeping > :last-child { grid-column: auto; }
+  .six .shot { aspect-ratio: 3 / 2; }
+  .two, #kept { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #kept > :first-child { grid-column: 1 / -1; }
+}
+@container (max-width: 520px) { .two, #kept { grid-template-columns: minmax(0, 1fr); } }
+/* A phone. The pages are tabs at the top, and the one you are on grows out of the sheet. A visit opens in place of the list. */
 @container (max-width: 760px) {
   .app { flex-direction: column; }
   /* On the right there is room for the foot of the last tab beside the corner of the sheet. */
@@ -457,7 +512,7 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .down { padding-inline: 16px; }
   .band { gap: 12px; padding: 0 16px 36px; }
   .band:first-child, .page { padding: 24px 16px 36px; }
-  .lede + p, .page .head .cap { display: block; }
+  .lede + p, .page .head { display: block; }
   .key { width: 100%; gap: 2ch; margin: 6px 0 0; white-space: nowrap; }
   .band .link { margin-left: 0; }
   .well { height: 220px; }
@@ -478,7 +533,20 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .slab .btn.icon { width: 44px; }
   .open { padding: 8px 16px 16px; }
   #close { display: inline-flex; align-self: flex-start; margin: 0 0 6px -8px; padding: 4px 8px; }
-  .set { grid-template-columns: minmax(0, 1fr); }
+  #settings { --between: 12px; gap: 32px var(--between); }
+  #settings .head { grid-column: 1 / -1; margin-bottom: -18px; }
+  #settings .seg button { min-height: 32px; }
+  #settings .link { min-height: 44px; }
+  #settings .six > .top { flex-wrap: wrap; margin-bottom: 14px; }
+  #settings .six > .top .cap { margin: 0; }
+  .shot { aspect-ratio: 3 / 2; }
+  .six .shot { aspect-ratio: 5 / 6; }
+  .shot > .well { inset: 10px; }
+  .mini { padding: 4px 4px 4px 0; }
+  .m-side { width: 18px; gap: 7px; }
+  .m-side i { width: 8px; height: 6px; }
+  .m-side i:first-child { height: 9px; }
+  .m-sheet { gap: 6px; padding: 8px; }
   .help { padding-inline: 16px; }
   .help dl div { grid-template-columns: 17ch minmax(0, 1fr); gap: 10px; }
 }

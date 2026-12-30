@@ -207,7 +207,7 @@ The player and dashboard come with their own typeface, 19 kB that is only loaded
 .replay { --bloodtrail-accent: #0a5; --bloodtrail-font: Inter, sans-serif; }
 ```
 
-In the dashboard's settings each viewer can choose light or dark, turn the blood off and turn the keyboard shortcuts off. They can also hide the list of visits beside a replay. That is kept in their browser.
+In the dashboard's settings each viewer can choose light or dark, plain bars instead of the blood, and turn the keyboard shortcuts off. They can also hide the list of visits beside a replay. That is kept in their browser. The settings also show how many visits are kept, and how near that is to `maxVisits` and `keepDays`. For everyone, you can pick there after how many days visits are deleted.
 
 They live in a shadow root, so your styles and theirs do not mix. Recorded pages play in a sandboxed frame where their scripts cannot run.
 

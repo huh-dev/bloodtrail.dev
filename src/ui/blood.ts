@@ -3,7 +3,7 @@ import { daysOf, type Day } from './sums.ts';
 import { make } from './shared.ts';
 import type { Visit } from '../types.ts';
 
-const COUNT = 210, FOOT = 28, FEW = 6;
+const COUNT = 210, FEW = 6;
 const { min, max, abs, sin } = Math;
 const gauss = (d: number, wide: number) => Math.exp(-(d * d) / (wide * wide));
 
@@ -11,11 +11,13 @@ export const dayName = (day: Pick<Day, 'from' | 'to'>, long = true) => day.to > 
 
 interface Strand { rise: number; stray: number; phase: number[]; wave: number[]; deep: number; width: number; from: number; to: number; off: Float32Array; speed: Float32Array }
 
-export function bloodChart(host: HTMLElement, pick: (day: Day) => void) {
+/** `pick` is what a click on a day does. Null makes it a picture, without days to press or their names. */
+export function bloodChart(host: HTMLElement, pick: ((day: Day) => void) | null) {
+  const foot = pick ? 28 : 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const list = make('div', 'days'), canvas = make('canvas'), tip = make('p', 'tip'), pen = canvas.getContext('2d')!;
   canvas.setAttribute('aria-hidden', 'true'); tip.setAttribute('aria-hidden', 'true');
-  let days: Day[] = [], whole = 0, buttons: HTMLButtonElement[] = [], blood = true, wide = 0, high = 0, points = 0;
+  let days: Day[] = [], whole = 0, buttons: HTMLElement[] = [], blood = true, wide = 0, high = 0, points = 0;
   let strands: Strand[] = [], level = new Float32Array(0), fresh = true, pulse = -1, colours: string[] = [];
   let frame = 0, before = 0, calm = 0;
   const pointer = { on: false, x: 0, y: 0, down: 0 };
@@ -106,16 +108,17 @@ export function bloodChart(host: HTMLElement, pick: (day: Day) => void) {
   function bars() {
     buttons.forEach((b, i) => {
       const day = days[i]!;
-      b.setAttribute('aria-label', dayName(day) + ': ' + told(day));
       (b.children[0] as HTMLElement).style.height = tall(day.all) + 'px';
       (b.children[1] as HTMLElement).style.height = tall(day.bad) + 'px';
+      if (!pick) return;
+      b.setAttribute('aria-label', dayName(day) + ': ' + told(day));
       const name = dayName(day, false);
       b.children[2]!.textContent = name === 'today' ? name : wide >= 840 ? name : wide >= 560 ? name.split(' ')[1]! : i % 3 === 1 ? name.split(' ')[1]! : '';
     });
   }
   function size() {
-    if (!host.clientWidth || (host.clientWidth === wide && host.clientHeight - FOOT === high)) return;
-    wide = host.clientWidth; high = host.clientHeight - FOOT;
+    if (!host.clientWidth || (host.clientWidth === wide && host.clientHeight - foot === high)) return;
+    wide = host.clientWidth; high = host.clientHeight - foot;
     const ratio = min(2, devicePixelRatio || 1);
     canvas.width = wide * ratio; canvas.height = high * ratio; canvas.style.width = wide + 'px'; canvas.style.height = high + 'px';
     grow(); dye(); bars();
@@ -146,14 +149,14 @@ export function bloodChart(host: HTMLElement, pick: (day: Day) => void) {
     for (const s of strands) for (let i = 0; i < points; i++) s.speed[i]! += gauss(x(i) - at, 60) * (s.rise < .5 ? -260 : 260);
     wake();
   });
-  list.addEventListener('focusin', e => { const i = buttons.indexOf(e.target as HTMLButtonElement); if (i >= 0 && buttons[i]!.matches(':focus-visible')) say(i); });
+  list.addEventListener('focusin', e => { const i = buttons.indexOf(e.target as HTMLElement); if (i >= 0 && buttons[i]!.matches(':focus-visible')) say(i); });
   list.addEventListener('focusout', () => tip.classList.remove('on'));
   let opening: ReturnType<typeof setTimeout> | undefined;
   list.addEventListener('click', e => {
     const day = days[buttons.indexOf((e.target as Element).closest('button')!)];
     clearTimeout(opening);
     // Long enough to see the splash. A key press has none to wait for.
-    if (day) if (e.detail && blood && !still.matches) opening = setTimeout(pick, 260, day); else pick(day);
+    if (day && pick) if (e.detail && blood && !still.matches) opening = setTimeout(pick, 260, day); else pick(day);
   });
   const watch = new ResizeObserver(size);
   watch.observe(host);
@@ -165,7 +168,7 @@ export function bloodChart(host: HTMLElement, pick: (day: Day) => void) {
       const old = days.at(-1);
       days = daysOf(visits);
       if (!buttons.length) {
-        buttons = days.map(() => { const b = make('button', 'day'); b.append(make('i', 'all'), make('i', 'bad'), make('span')); return b; });
+        buttons = days.map(() => { const b = make(pick ? 'button' : 'span', 'day'); b.append(make('i', 'all'), make('i', 'bad'), make('span')); return b; });
         buttons.at(-1)!.classList.add('now');
         list.append(...buttons);
       }
