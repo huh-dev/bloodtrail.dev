@@ -1,13 +1,15 @@
 import type { Recording, Visit } from '../types.ts';
+import { withSource, type FindMap } from './sourcemaps.ts';
 import type { Storage } from './storage.ts';
 import { addBatch, overLimit, readBatch, validId, wholeSince } from './visits.ts';
 
 export { fileStorage } from './files.ts';
 export { postgresSchema, postgresStorage, type Query } from './postgres.ts';
 export { toNode } from './node.ts';
+export { fileSourceMaps, type FindMap } from './sourcemaps.ts';
 export type { Change, Storage } from './storage.ts';
 export type { StoredBatch, StoredVisit } from './visits.ts';
-export type { Mark, Recording, ReplayEvent, Step, StepKind, Visit } from '../types.ts';
+export type { Frame, Mark, Recording, ReplayEvent, Step, StepKind, Visit } from '../types.ts';
 
 export interface BloodtrailOptions {
   storage: Storage;
@@ -23,6 +25,11 @@ export interface BloodtrailOptions {
   maxVisits?: number;
   /** The most a single visit may take up. Default 20 MB. */
   maxVisitBytes?: number;
+  /**
+   * Finds the source map of a script, so errors show your own code: `fileSourceMaps('dist')`, or a function of your
+   * own. Only used when a visit is opened.
+   */
+  sourceMap?: FindMap;
 }
 
 export interface Bloodtrail {
@@ -69,7 +76,7 @@ async function readBody(request: Request): Promise<{ text: string; bytes: number
 }
 
 export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
-  const { storage, authorize, keepDays = 14, maxVisits = 500, maxVisitBytes = 20 * 1024 * 1024 } = options;
+  const { storage, authorize, keepDays = 14, maxVisits = 500, maxVisitBytes = 20 * 1024 * 1024, sourceMap } = options;
   if (typeof authorize !== 'function') throw new Error('bloodtrail: `authorize` is missing. It decides who may watch recordings, so there is no default.');
   const path = '/' + (options.path ?? '/api/bloodtrail').replace(/^\/+|\/+$/g, '');
   const origins = new Set((options.origins ?? []).map(origin => origin.replace(/\/+$/, '')));
@@ -128,7 +135,7 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     const steps = found.batches.flatMap(b => b.steps).sort((a, b) => a.at - b.at);
     return {
       visit: found.visit,
-      steps,
+      steps: sourceMap ? await withSource(steps, sourceMap) : steps,
       events: found.batches.flatMap(b => b.events).sort((a, b) => a.timestamp - b.timestamp),
     };
   }

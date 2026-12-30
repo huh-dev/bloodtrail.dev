@@ -176,10 +176,27 @@ You still have to tell your visitors, and in many places ask them. That part is 
 | `keepDays` | 14 | Older visits are deleted, also from the trash |
 | `maxVisits` | 500 | No more than this are kept. The latest half always stays; of the older ones, those without a problem go first |
 | `maxVisitBytes` | 20 MB | A longer visit stops being recorded |
+| `sourceMap(script)` | none | Finds the source map of a script, so errors show [your own code](#source-maps) |
 
 It returns `handler`, and `visits({ user })`, `read(id)`, `remove(id)` and `sweep()` for your own code. Those do not call `authorize`. `visits` also returns those in the trash, which have `trashed`, and `remove` deletes for good. Old visits are deleted while there is traffic; if there might be none, call `sweep()` from a daily job.
 
 Recording is open to anyone who can open your app, as with any analytics. Add your own rate limit to `POST /api/bloodtrail/trail` if you need one.
+
+### Source maps
+
+Your build makes one long line of your code, and that is what an error points to. With source maps the player shows your own files and the line that broke. If the maps are on the server, next to the scripts, say which folder and where it is served:
+
+```ts
+import { createBloodtrail, fileSourceMaps } from 'bloodtrail/server';
+
+createBloodtrail({
+  // …
+  sourceMap: fileSourceMaps('dist'), // Vite
+  // sourceMap: fileSourceMaps('.next/static', '/_next/static'), // Next.js
+});
+```
+
+They are read when you open a visit, never while recording. The [docs](https://bloodtrail.dev/docs/#source-maps) say how to turn them on in Vite and Next.js, and how to keep them from your visitors.
 
 ### Storage
 
