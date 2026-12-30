@@ -1,0 +1,23 @@
+name: Stars
+# Keeps the number in the header of the site up to date, so the page does not have to ask GitHub for it.
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  stars:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node .github/stars.js
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+      - run: |
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'Update the number of stars on the site'
+          git push
