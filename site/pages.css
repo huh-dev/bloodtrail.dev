@@ -248,7 +248,7 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .seek-open { position: static; margin-bottom: 16px; }
   .side > ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .side ul ul, .side .long { display: none; }
-  .side .short { display: inline; }
+  .side .short { display: inline; padding: 0; }
   .side > ul > li > a { display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 14px; letter-spacing: 0; text-transform: none; }
   .side i { height: 44px; }
   .side a::before, .side a::after { top: 24px; left: calc(-50% + 22px); width: calc(100% - 44px); height: 2px; }
