@@ -48,6 +48,7 @@
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && node build-browser.js",
+    "icons": "node build-icons.js",
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
     "test:browser": "npm run build && node test/browser/run.js",
@@ -57,7 +58,8 @@
     "postversion": "git push --atomic --follow-tags origin main"
   },
   "dependencies": {
-    "@rrweb/replay": "2.4.2"
+    "@rrweb/replay": "2.4.2",
+    "bloodicons": "^0.1.0"
   },
   "peerDependencies": {
     "react": ">=18"

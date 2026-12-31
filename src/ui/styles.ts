@@ -26,7 +26,7 @@ code { padding: 1px .5ch; border-radius: 2px; background: var(--lift); font: inh
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 * { scrollbar-color: var(--line-lit) transparent; scrollbar-width: thin; }
 
-.ic { flex: none; width: 20px; height: 20px; fill: currentColor; overflow: visible; }
+.ic { flex: none; width: 24px; height: 24px; fill: currentColor; overflow: visible; }
 .soft { color: var(--ink-2); }
 .bad { color: var(--red-text); }
 .warn { color: var(--tan-text); }
@@ -51,7 +51,7 @@ code { padding: 1px .5ch; border-radius: 2px; background: var(--lift); font: inh
 export const PLAYER = `.app { padding: var(--inset, 16px); }
 .btn.round { width: 44px; min-height: 44px; margin-left: -12px; padding: 0; background: none; color: var(--red); }
 .btn.round:hover { color: var(--ink); }
-.btn.round .ic { width: 26px; height: 26px; }
+.btn.round .ic { width: 32px; height: 32px; }
 .stage { position: relative; flex: 1; min-height: 200px; }
 .stage .hint { position: absolute; max-width: 60ch; padding: 14px; color: var(--ink-2); text-wrap: pretty; }
 .stage .hint:empty { display: none; }
@@ -143,7 +143,7 @@ export const PLAYER = `.app { padding: var(--inset, 16px); }
 .line { position: absolute; top: 37px; left: 18px; right: 0; height: 2px; background: var(--line-lit); }
 .line.red { background: var(--red); transform: scaleX(0); transform-origin: 0 0; }
 .rail { position: absolute; z-index: 2; top: 18px; left: 0; right: 0; height: 40px; cursor: pointer; touch-action: pan-y; }
-.knob { position: absolute; z-index: 3; top: 30px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--ground); pointer-events: none; }
+.knob { position: absolute; z-index: 3; top: 30px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 4px var(--ground); pointer-events: none; }
 .knob::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; transition: transform .15s var(--ease); }
 .rail:hover + .knob::before, .held .knob::before { transform: scale(1.3); }
 .stop { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 62px 14px 4px 9px; border: 0; background: none; color: var(--ink-2); text-align: left; line-height: 1.45; cursor: inherit; transition: color .15s; }
@@ -214,7 +214,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .leave:hover { background: none; }
 .leave:focus-visible { outline-offset: -2px; }
 .leave b { font-weight: inherit; }
-.leave .ic { width: 14px; height: 14px; transition: transform .25s var(--ease); }
+.leave .ic { width: 17px; height: 17px; transition: transform .25s var(--ease); }
 .leave:hover .ic { transform: translateX(-3px); }
 .leave:not([hidden]) + .logo { margin-top: 13px; }
 .logo { display: flex; justify-content: center; height: 38px; margin: 22px 0 18px; fill: var(--red); filter: url(#plate); }
@@ -226,14 +226,14 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .nav button:hover, .nav button[aria-current] { color: var(--ink); }
 .nav button:focus-visible { outline-offset: -2px; }
 .nav b { font-weight: inherit; }
-.nav .ic { width: 24px; height: 26px; transition: color .15s; }
+.nav .ic { width: 28px; height: 28px; transition: color .15s; }
 .nav [aria-current] .ic { color: var(--red); }
 /* Lies under the page you are on. */
 .here { position: absolute; top: 0; left: 0; border-radius: var(--round); background: var(--lift); transition: transform .28s var(--ease), width .28s var(--ease), height .28s var(--ease); }
 :host([data-theme=light]) .here { background: var(--sheet); }
 /* The drips run a little further from the page you are on, or point at. */
-.run { transform: scaleY(.72); transform-origin: 0 15px; transition: transform .35s var(--ease); }
-.nav button:hover .run, .nav [aria-current] .run { transform: none; }
+.nav .ic path:first-child { transform: scaleY(.72); transform-origin: 0 14px; transition: transform .35s var(--ease); }
+.nav button:hover .ic path:first-child, .nav [aria-current] .ic path:first-child { transform: none; }
 .count { position: absolute; top: 4px; left: calc(50% + 9px); min-width: 18px; padding: 0 5px; border-radius: 4px; background: var(--stamp); color: var(--on); font: 700 13px/18px var(--text); }
 
 /* The panel: the visits, beside the replay. The other pages have the whole sheet. */
@@ -257,7 +257,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .slab .btn.icon { width: 32px; background: none; }
 .slab .btn.icon:hover { background: color-mix(in srgb, transparent, currentColor 12%); }
 .slab .btn + .btn { margin-left: -6px; }
-.slab .btn .ic { width: 12px; height: 12px; }
+.slab .btn .ic { width: 14px; height: 14px; }
 /* Red all over is something that went wrong. */
 .slab.failed, .slab.failed .btn { color: var(--on); }
 .slab.failed { background: var(--stamp); }
@@ -318,12 +318,12 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .tools { padding: 0 12px 12px; }
 .seek { position: relative; }
 .seek .btn { position: absolute; right: -10px; bottom: 0; }
-.seek .btn .ic { width: 18px; height: 18px; }
+.seek .btn .ic { width: 22px; height: 22px; }
 .seek .btn:hover, .seek .btn.on { background: none; }
 .seek .btn[aria-expanded=true] { color: var(--ink); }
 .seek .btn.on { color: var(--red-text); }
 .find { position: relative; display: block; }
-.find .ic { position: absolute; top: 10px; left: 0; width: 18px; height: 18px; color: var(--ink-3); }
+.find .ic { position: absolute; top: 10px; left: -2px; width: 22px; height: 22px; color: var(--ink-3); }
 .find:focus-within .ic { color: var(--red); }
 .find input { width: 100%; height: 38px; padding: 0 34px 0 28px; border: 0; border-bottom: 1px solid var(--line-lit); border-radius: 0; background: none; appearance: none; transition: border-color .15s; }
 .find input:hover { border-color: var(--ink-2); }
@@ -355,7 +355,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 #which button { flex: 1 0 auto; letter-spacing: 0; word-spacing: -.3ch; text-align: left; }
 #which button::before { inset-inline: -.6ch; }
 .btn.chip { justify-content: space-between; width: 100%; margin-top: 12px; }
-.chip .ic { width: 14px; height: 14px; }
+.chip .ic { width: 17px; height: 17px; }
 .list { position: relative; flex: 1; min-height: 0; overflow: hidden auto; }
 .list:focus { outline: none; }
 .glide { position: absolute; top: 0; left: 0; right: 0; border-radius: var(--round); background: var(--lift); transition: transform .32s var(--ease), height .32s var(--ease); }
@@ -365,7 +365,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .quick { position: absolute; top: 2px; right: 4px; display: grid; place-items: center; width: 36px; height: 34px; padding: 0; border: 0; border-radius: var(--round); background: none; color: var(--ink-2); opacity: 0; cursor: pointer; transition: opacity .12s, color .15s; }
 .quick:hover { color: var(--red-text); }
 .binned .quick:hover { color: var(--ink); }
-.quick .ic { width: 18px; height: 18px; }
+.quick .ic { width: 22px; height: 22px; }
 .when { transition: opacity .12s; }
 .item:hover .quick, .quick:focus-visible { opacity: 1; }
 .item:hover .when, .item:has(.quick:focus-visible) .when { opacity: 0; }
@@ -488,7 +488,7 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .logo, .leave:not([hidden]) + .logo { margin: 0; }
   .leave { width: 44px; margin: 0 -10px 0 -12px; }
   .leave b { display: none; }
-  .leave .ic { width: 20px; height: 20px; }
+  .leave .ic { width: 24px; height: 24px; }
   .nav { flex-direction: row; gap: 0; }
   .nav button { flex: 1; gap: 1px; min-width: 0; height: 60px; padding: 0 0 2px; font-size: 13px; }
   .nav [data-page=settings] { margin: 0; }
@@ -560,6 +560,6 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .slab { transform: none; opacity: 0; transition: opacity .15s, visibility 0s .15s; }
   .slab.on { opacity: 1; }
   .sk { animation: none; }
-  .nav .run, .here, .glide, .day i, .line .go, .leave .ic, .seg button::after { transition: none; }
+  .nav .ic path:first-child, .here, .glide, .day i, .line .go, .leave .ic, .seg button::after { transition: none; }
   .line:hover .go, .leave:hover .ic { transform: none; }
 }`;

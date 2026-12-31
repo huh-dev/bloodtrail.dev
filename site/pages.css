@@ -5,10 +5,10 @@ main, .side, footer { position: relative; }
 .text h2, .open h1 { color: var(--ink); font: 500 clamp(34px, 3.200vw, 46px)/1.2 var(--head); text-wrap: balance; }
 .intro { margin-top: 14px; color: var(--ink); text-wrap: pretty; }
 
-/* The icons are in icons.svg. Those of a page have drips, which run a little further when you are on it or point at it. */
-.ic { flex: none; width: 20px; height: 20px; fill: currentColor; }
-.drips { width: 24px; height: 26px; }
-.run { transform: scaleY(.72); transform-origin: 0 15px; }
+/* The icons are in icons.svg, from bloodicons.com. Those of a page have drips, which run a little further when you are on it or point at it. */
+.ic { flex: none; width: 24px; height: 24px; fill: currentColor; }
+.drips { width: 28px; height: 28px; }
+.run { transform: scaleY(.72); transform-origin: 0 14px; }
 :is(a:hover, [aria-current], h1) .run { transform: none; }
 
 /* Docs: the chapters and their parts on one line beside the text, like the row below a replay. The blood runs down it as you read. */
@@ -23,8 +23,8 @@ header.back ~ .docs .side { top: 92px; max-height: calc(100vh - 92px); }
 .side :is(a:hover, [aria-current]) { color: var(--ink); }
 .side i { display: grid; place-items: center; color: #777; transition: color .2s; }
 .side .past i { color: var(--red); }
-.side .ic { width: 18px; height: 18px; }
-.side .drips { width: 30px; height: 32px; }
+.side .ic { width: 22px; height: 22px; }
+.side .drips { width: 34px; height: 34px; }
 .side .short { display: none; }
 /* The line is a piece from each icon to the one before it. */
 .side a::before, .side a::after { content: ""; position: absolute; top: -11px; left: 17px; width: 2px; height: 20px; background: #35322f; }
@@ -60,10 +60,10 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .seek button:hover { color: var(--ink); }
 .seek button:focus-visible { outline-offset: -2px; }
 .seek-found { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.seek-found a { position: relative; display: grid; grid-template-columns: 20px minmax(0, auto) minmax(0, 1fr); gap: 2px 14px; padding: 12px 22px; text-decoration: none; }
+.seek-found a { position: relative; display: grid; grid-template-columns: 22px minmax(0, auto) minmax(0, 1fr); gap: 2px 14px; padding: 12px 22px; text-decoration: none; }
 .seek-found a[aria-selected="true"] { background: var(--lift); }
 .seek-found a[aria-selected="true"]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--red); }
-.seek-found .ic { width: 18px; height: 18px; margin-top: .25em; color: var(--ink-3); }
+.seek-found .ic { width: 22px; height: 22px; margin-top: .25em; color: var(--ink-3); }
 .seek-found [aria-selected="true"] .ic { color: var(--red); }
 .seek-found b { font-weight: 700; }
 .seek-found small { color: var(--ink-2); font-size: inherit; text-align: right; }
@@ -107,7 +107,7 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .picks .tabs { display: flex; margin: 0; }
 .picks label { letter-spacing: 0; text-transform: none; cursor: pointer; }
 .picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.picks .logo { width: 16px; height: 16px; margin-right: .8ch; vertical-align: -2px; fill: currentColor; }
+.picks .logo { width: 24px; height: 24px; margin: -8px calc(.8ch - 4px) -8px -4px; vertical-align: -3px; fill: currentColor; }
 .picks label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 5px; }
 .text:has([value="next"]:checked) [data-server]:not([data-server~="next"]),
 .text:has([value="express"]:checked) [data-server]:not([data-server~="express"]),
@@ -140,7 +140,7 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .text thead th { padding-top: 0; border: 0; color: var(--ink-2); }
 .text :is(th, td):last-child { width: 100%; padding-right: 0; }
 .text tbody th { min-width: 150px; }
-.text th .ic { margin-right: 1.2ch; vertical-align: -4px; }
+.text th .ic { margin: -8px calc(1.2ch - 2px) -8px -2px; vertical-align: -3px; }
 .text th .ic:not(.red, .amber) { color: var(--ink-2); }
 .text .roomy tbody th { min-width: 250px; }
 .text td:not(:last-child) { min-width: 120px; }
@@ -196,9 +196,9 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
 /* Privacy */
 .privacy .open { padding-bottom: 24px; }
 .privacy h1 { display: flex; align-items: center; gap: 20px; }
-.privacy h1 .ic { width: 42px; height: 46px; color: var(--red); }
+.privacy h1 .ic { width: 48px; height: 48px; color: var(--red); }
 .privacy h2 { display: flex; align-items: center; gap: 14px; scroll-margin-top: 24px; }
-.privacy h2 .ic { width: 24px; height: 24px; color: var(--red); }
+.privacy h2 .ic { width: 28px; height: 28px; color: var(--red); }
 /* Three lines of text that leave the browser, drawn by leave.js. The words stand beside their lines, so where they are is a part of
    the picture's height, and the picture is never higher than the window. */
 .leaving { --high: 100vh; --high: 100svh; padding: 24px var(--gutter); }
@@ -256,7 +256,8 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .parts-here { display: block; margin-bottom: 28px; border-block: 1px solid var(--line); }
   .parts-here summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; color: var(--ink); cursor: pointer; list-style: none; }
   .parts-here summary::-webkit-details-marker { display: none; }
-  .parts-here summary .ic { color: var(--ink-2); }
+  /* It turns, so it has no blood: that would run sideways. */
+  .parts-here summary .ic { --drop: transparent; transform-origin: 50% 33.333%; color: var(--ink-2); }
   .parts-here[open] summary .ic { transform: rotate(90deg); }
   .parts-here a { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink-2); text-decoration: none; }
   .parts-here a:hover { color: var(--ink); }

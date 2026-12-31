@@ -327,4 +327,4 @@ If bloodtrail helps you, you can [sponsor the project](https://buymeacoffee.com/
 
 ## License
 
-[MIT](LICENSE). The recorder is bloodtrail's own. Replays are drawn by [rrweb](https://github.com/rrweb-io/rrweb), and [THIRD-PARTY.md](THIRD-PARTY.md) has the licenses of what is included.
+[MIT](LICENSE). The recorder is bloodtrail's own. Replays are drawn by [rrweb](https://github.com/rrweb-io/rrweb), the icons are from [bloodicons](https://bloodicons.com), and [THIRD-PARTY.md](THIRD-PARTY.md) has the licenses of what is included.
