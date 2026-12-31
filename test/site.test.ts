@@ -63,3 +63,9 @@ test('every page has what the fade between the pages needs in its head', () => {
     assert.match(text, /<style>@view-transition \{ navigation: auto; \}<\/style>\n<link rel="expect" href="#main" blocking="render">/, page);
   }
 });
+
+test('the sitemap has every page, by the address the page gives as its own', () => {
+  const listed = [...readFileSync(join(site, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map(found => found[1]);
+  const own = globSync('**/*.html', { cwd: site }).map(page => /<link rel="canonical" href="([^"]+)">/.exec(readFileSync(join(site, page), 'utf8'))?.[1]);
+  assert.deepEqual(listed.sort(), own.sort());
+});

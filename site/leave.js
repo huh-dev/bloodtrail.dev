@@ -4,8 +4,8 @@
 (function () {
   'use strict';
   const part = document.getElementById('leaving'), pin = part.querySelector('.pin'), output = part.querySelector('canvas').getContext('2d');
-  // Then it is shown as it ends, and nothing is held in place. pages.css asks the same.
-  const still = matchMedia('(prefers-reduced-motion: reduce), (max-height: 380px)');
+  // Otherwise it is shown as it ends, and nothing is held in place. pages.css asks the same.
+  const held = matchMedia('(scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 380.02px)');
   const { min, max, sin, floor, round } = Math;
   const clamp = v => min(1, max(0, v));
   const chance = n => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x); };
@@ -65,15 +65,14 @@
     frame = 0;
     const { top, height } = part.getBoundingClientRect(), screen = pin.offsetHeight;
     // It begins a little before the picture is held in place, and is done a little before it is let go.
-    const done = still.matches ? 1 : clamp((screen * .1 - top) / (height - screen * 1.05));
+    const done = held.matches ? clamp((screen * .1 - top) / (height - screen * 1.05)) : 1;
     if (done !== drawn) draw(drawn = done);
   }
   const soon = () => { frame ||= requestAnimationFrame(show); };
 
-  part.classList.add('held');
   addEventListener('scroll', soon, { passive: true });
   addEventListener('resize', soon);
-  still.addEventListener('change', soon);
+  held.addEventListener('change', soon);
   // The dots are made from the letters, so those have to be here first.
   document.fonts.load(`${SIZE}px OpenMono`).then(show, show);
 })();

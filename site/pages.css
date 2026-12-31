@@ -220,10 +220,10 @@ html:has(.seek[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .kinds b { display: inline; }
   .kinds .edge::before { content: ""; display: inline-block; width: 3ch; height: 2px; margin-right: 1ch; background: var(--red); vertical-align: .3em; }
 }
-/* Held in place while the lines fall. leave.js asks for the same height. */
-@media (prefers-reduced-motion: no-preference) and (min-height: 380.02px) {
-  .leaving.held { height: calc(var(--high) * 3.2); padding-block: 0; }
-  .held .pin { position: sticky; top: 0; height: var(--high); }
+/* Held in place while the lines fall. leave.js asks the same. It must not wait for the script, or the page jumps when that arrives. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 380.02px) {
+  .leaving { height: calc(var(--high) * 3.2); padding-block: 0; }
+  .leaving .pin { position: sticky; top: 0; height: var(--high); }
 }
 /* What is masked beside what is recorded. */
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); padding: 32px var(--gutter) 24px; }
