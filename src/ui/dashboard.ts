@@ -8,7 +8,7 @@ import { daysToPick, drawKept, pictures, SETTINGS, type Limits, type Rules } fro
 import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
 import { TOAST, toasts } from './toast.ts';
-import { bareOf, choicesOf, daysOf, groupsOf, knotsOf, matches, passes, PARTS, sieve, troubleOf, type Day, type Group, type Part } from './sums.ts';
+import { bareOf, choicesOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, PARTS, percent, sieve, troubleOf, type Day, type Fine, type Group, type Part } from './sums.ts';
 
 export interface DashboardOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
@@ -78,6 +78,8 @@ const HTML = `<aside class="side">
 ${TOAST}`;
 
 const EVERY = 5000;
+/** Of fewer visits than this, percent would say more than there is to say. */
+const FEW = 10;
 const STAMPS = { broke: 'broke', rage: 'rage clicks', wrote: 'wrote' };
 const who = (v: Visit) => v.user || v.browser || 'someone';
 
@@ -176,10 +178,15 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     return 'since ' + (today ? at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' today' : dayName({ from: since, to: since }));
   }
   function drawOverview(minute: number) {
-    const whole = live.filter(v => v.last >= since), days = daysOf(whole), all = days.reduce((n, d) => n + d.all, 0), bad = days.reduce((n, d) => n + d.bad, 0);
-    const more = fill('lede', [all, bad], () => { const n = make('span', 'n', String(bad)), text = make('span'); text.append(n, ` of ${all} ${all === 1 ? 'visit' : 'visits'} hit a problem`); return [text]; });
+    const whole = live.filter(v => v.last >= since), days = daysOf(whole);
+    const { now, before } = fineOf(days, since), few = now.all < FEW || (!!before && before.all < FEW), part = (f: Fine) => few ? `${f.fine} of ${f.all}` : percent(f) + '%';
+    const more = fill('lede', [few, now], () => {
+      const text = make('span');
+      text.append(make('span', 'n', now.all ? part(now) : 'no'), few ? (now.all === 1 ? ' visit' : ' visits') : ' of visits', now.all ? ' went fine' : '');
+      return [text];
+    });
     if (more && !still.matches) $('lede').querySelector('.n')!.animate([{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)' });
-    $('span').textContent = span() + '.'; $('cut-off').hidden = !short(); $('no-steps').hidden = rules?.keepSteps !== false;
+    $('span').textContent = (since > days.at(-7)!.from ? span() : 'in the last 7 days') + '.' + (before ? ` ${part(before)} in the 7 before.` : ''); $('cut-off').hidden = !short(); $('no-steps').hidden = rules?.keepSteps !== false;
     chart.show(whole, since);
     drawProblems(minute, groups.slice(0, 5));
     const watchable = live.filter(v => v.replay !== 'none'), latest = (watchable.length ? watchable : live).slice(0, 5);

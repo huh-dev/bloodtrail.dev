@@ -332,7 +332,7 @@ await fetch('/api/tickets', {
 const dashboard = mountDashboard(document.querySelector('#visits'));</code></pre></figure>
 <p>It fills its height, at least 480px. Its pages:</p>
 <ul>
-<li><strong>Overview</strong>: the problems of the last 14 days, or fewer if <a href="#options"><code>keepDays</code> or <code>maxVisits</code></a> leaves less. Click a day or a problem to see its visits.</li>
+<li><strong>Overview</strong>: the problems of the last 14 days, or fewer if <a href="#options"><code>keepDays</code> or <code>maxVisits</code></a> leaves less, and how many visits went fine in the last 7 days and the 7 before. Click a day to see its visits, or a problem to see those it happened in.</li>
 <li><strong>Replays</strong>: every visit, with search and filters: what happened, when, and the browser and system. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
 <li><strong>Settings</strong>: light or dark, the blood and the shortcuts, for each viewer, and how near you are to <a href="#options"><code>keepDays</code> and <code>maxVisits</code></a>. And for everyone: after how many days visits are deleted, and whether those with <a href="#record-only-the-moments">only steps</a> are saved.</li>
 </ul>

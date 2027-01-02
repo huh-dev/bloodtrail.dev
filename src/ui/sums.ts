@@ -40,6 +40,18 @@ export function daysOf(visits: Visit[], now = Date.now()): Day[] {
   return days;
 }
 
+export interface Fine { all: number; fine: number }
+
+/** How many visits went fine in the last 7 days, and in the 7 before. That is null if some of them are no longer there. */
+export function fineOf(days: Day[], since: number): { now: Fine; before: Fine | null } {
+  const sum = (some: Day[]) => some.reduce((n, d) => ({ all: n.all + d.all, fine: n.fine + d.all - d.bad }), { all: 0, fine: 0 });
+  const before = since > days[0]!.from ? null : sum(days.slice(0, -7));
+  return { now: sum(days.slice(-7)), before: before?.all ? before : null };
+}
+
+/** A share in whole percent. It is only 0 or 100 when it is none or all of them. */
+export const percent = ({ all, fine }: Fine) => fine === all ? 100 : fine && Math.max(1, Math.floor(fine / all * 100));
+
 /** Whether a visit has every word that was searched for. */
 export function matches(v: Visit, search: string) {
   const text = [v.user, v.browser, v.entry, v.after, v.error, v.rage, v.report, v.id].join('\n').toLowerCase();

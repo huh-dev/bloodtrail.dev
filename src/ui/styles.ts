@@ -276,8 +276,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .band:first-child { padding-top: 8px; }
 .band > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 .lede { font: 500 32px/1.2 var(--head); text-wrap: balance; }
-.lede .n { display: inline-block; color: var(--red-text); }
-.lede + p { display: none; }
+.lede .n { display: inline-block; }
 .link { margin-left: auto; }
 .key { display: flex; gap: 3ch; margin-left: auto; color: var(--ink-2); }
 .key i { display: inline-block; width: 14px; height: 10px; margin-right: 1ch; background: var(--red); }
@@ -512,7 +511,7 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .down { padding-inline: 16px; }
   .band { gap: 12px; padding: 0 16px 36px; }
   .band:first-child, .page { padding: 24px 16px 36px; }
-  .lede + p, .page .head { display: block; }
+  .page .head { display: block; }
   .key { width: 100%; gap: 2ch; margin: 6px 0 0; white-space: nowrap; }
   .band .link { margin-left: 0; }
   .well { height: 220px; }

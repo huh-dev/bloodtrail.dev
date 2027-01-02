@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Visit } from '../src/types.ts';
-import { bareOf, choicesOf, daysOf, groupsOf, knotsOf, matches, passes, sieve, troubleOf } from '../src/ui/sums.ts';
+import { bareOf, choicesOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, percent, sieve, troubleOf } from '../src/ui/sums.ts';
 import { keyOf, messageOf, sameOf } from '../src/problems.ts';
 
 const NOW = new Date(2026, 11, 29, 15).getTime(), HOUR = 3600000;
@@ -50,6 +50,15 @@ test('one bug is one problem in every browser, and for every visitor', () => {
   differ('Minified React error #418', 'Minified React error #423');
   differ('a deadbeefed word', 'an effaced word', '');
   assert.equal(messageOf('Uncaught (in promise) Error: no (really) (app.js:3)'), 'Error: no (really)');
+});
+
+test('how many went fine is of whole weeks only', () => {
+  const visits = [visit(), visit({ errors: 1 }), visit(), visit({ last: NOW - 7 * 24 * HOUR }), visit({ last: NOW - 8 * 24 * HOUR, rages: 1 })], days = daysOf(visits, NOW);
+  assert.deepEqual(fineOf(days, 0), { now: { all: 3, fine: 2 }, before: { all: 2, fine: 1 } });
+  assert.equal(fineOf(days, days[0]!.from + 1).before, null);
+  // A week without visits is nothing to compare with.
+  assert.equal(fineOf(daysOf([visit()], NOW), 0).before, null);
+  assert.deepEqual([[3, 2], [500, 499], [500, 1], [4, 0], [4, 4]].map(([all, fine]) => percent({ all: all!, fine: fine! })), [66, 99, 1, 0, 100]);
 });
 
 test('every visit of the last two weeks is on its own calendar day', () => {
