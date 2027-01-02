@@ -10,7 +10,7 @@ const SOON = 5000;
 const CAME_OF = 1000;
 /** The list sends each visit's marks, so there are not endless ones. */
 export const MAX_MARKS = 60;
-const KINDS = new Set<unknown>(['page', 'click', 'rage', 'error', 'fill', 'submit', 'report', 'request', 'moment']);
+const KINDS = new Set<unknown>(['page', 'click', 'rage', 'error', 'fill', 'submit', 'report', 'request', 'moment', 'dead', 'slow', 'left', 'console']);
 
 /** What a storage keeps for each batch the recorder sent. */
 export interface StoredBatch { key: string; steps: Step[]; events: ReplayEvent[] }
@@ -60,7 +60,8 @@ export function readBatch(body: string): Batch | null {
       step.status = isTime(s.status) && s.status < 1000 ? Math.floor(s.status) : s.status === -1 ? -1 : 0;
       step.took = isTime(s.took) ? s.took : 0;
     }
-    if (step.kind === 'error' && typeof s.stack === 'string') step.stack = cut(s.stack, MAX_STACK);
+    if (step.kind === 'dead' || step.kind === 'slow' || step.kind === 'left') step.took = isTime(s.took) ? s.took : 0;
+    if ((step.kind === 'error' || step.kind === 'console') && typeof s.stack === 'string') step.stack = cut(s.stack, MAX_STACK);
     steps.push(step);
   }
   const events: ReplayEvent[] = [];

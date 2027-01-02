@@ -14,7 +14,7 @@ export interface BloodtrailRecorderProps extends RecorderOptions {
 let stopping: ReturnType<typeof setTimeout> | undefined;
 
 /** Records this browser tab. Render it once, in the layout around the pages you want recorded. */
-export function BloodtrailRecorder({ enabled = true, endpoint, user, ask, record }: BloodtrailRecorderProps): null {
+export function BloodtrailRecorder({ enabled = true, endpoint, user, ask, record, share, atLeast, console: logs }: BloodtrailRecorderProps): null {
   const latest = useRef({ user, record });
   latest.current = { user, record };
   // Written in place, it is another object every time.
@@ -22,10 +22,10 @@ export function BloodtrailRecorder({ enabled = true, endpoint, user, ask, record
   useEffect(() => {
     clearTimeout(stopping);
     if (!enabled) { stop(); return; }
-    start({ endpoint, ask, ...latest.current });
+    start({ endpoint, ask, share, atLeast, console: logs, ...latest.current });
     // Not at once: React takes effects down and puts them back while developing, and that is not the end of a visit.
     return () => { stopping = setTimeout(stop, 0); };
-  }, [enabled, endpoint, ask, how]);
+  }, [enabled, endpoint, ask, how, share, atLeast, logs]);
   useEffect(() => identify(user), [user]);
   return null;
 }

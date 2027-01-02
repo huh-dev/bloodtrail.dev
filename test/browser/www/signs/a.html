@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Signs</title></head><body>
+<p id="text">Some text</p>
+<button id="dead">Dead</button>
+<button id="dead2">Dead two</button>
+<button id="works">Works</button>
+<button id="late">Late</button>
+<button id="asks">Asks</button>
+<button id="asks-late">Asks late</button>
+<button id="confirm">Confirm</button>
+<button id="file">Fetch a file</button>
+<button id="popover" popovertarget="pop">Popover</button><div id="pop" popover>Hello</div>
+<button id="focus">Find</button>
+<button id="top">To the top</button>
+<button id="empty">Empty it</button>
+<button id="chosen" aria-pressed="true">Chosen</button>
+<a id="mail" href="mailto:someone@example.com">Mail</a>
+<a id="here" href="/signs/a.html">Here</a>
+<a id="nowhere" href="#">Nowhere</a>
+<a id="next" href="/signs/b.html">Next</a>
+<a id="crawl" href="/signs/b.html?wait=8000">Slow next</a>
+<div data-trail-block><button id="hidden">CANARYBUTTON</button></div>
+<div id="out"></div>
+<form id="form"><label>Name <input id="name"></label> <label>Mail address <input id="email"></label> <span data-trail-mask><label>CANARYLABEL <input id="secret"></label></span> <select id="kind" aria-label="Kind"><option>a</option><option>b</option></select> <button id="send">Send</button> <button id="save" type="button">Save</button></form>
+<form role="search"><input id="q" aria-label="Words"></form>
+<div style="height: 2000px"></div>
+<script>
+  const on = (id, fn) => document.getElementById(id).addEventListener('click', fn), out = document.getElementById('out'), say = () => { out.append(document.createElement('i')); };
+  on('works', say);
+  on('late', () => setTimeout(say, 2600));
+  on('asks', () => fetch('/api/answers/late/3300').then(say));
+  on('asks-late', () => fetch('/api/answers/late/8000').then(say));
+  on('confirm', () => confirm('Sure?'));
+  on('file', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['x'])); a.download = 'x.txt'; a.click(); });
+  on('focus', () => document.getElementById('q').focus());
+  on('top', () => scrollTo(0, 400));
+  on('empty', () => { document.getElementById('q').value = ''; });
+  document.getElementById('form').addEventListener('submit', e => e.preventDefault());
+  on('save', () => fetch('/api/answers/200', { method: 'POST' }));
+</script>
+<script type="module">import * as recorder from '/bloodtrail/recorder.js'; window.recorder = recorder; recorder.start({ ask: false, ...JSON.parse(new URLSearchParams(location.search).get('start') ?? '{}') });</script>
+</body></html>

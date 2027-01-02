@@ -1,14 +1,14 @@
-import { isBreak, requestWords } from '../broke.ts';
+import { isBreak, isSlow, requestWords } from '../broke.ts';
 import { framesOf } from '../stack.ts';
 import type { Frame, Step } from '../types.ts';
 import { quote } from './shared.ts';
 
-/** Why something broke, or a request that was refused: each once, in the order it happened. */
+/** Why something broke, a request that was refused or slow, or what the console said: each once, in the order it happened. */
 export interface Cause { step: Step; text: string; frames: Frame[] }
 
 /** One thing the visitor did. The same thing done again is still one thing, with a try for each time. */
 export interface Act {
-  kind: Exclude<Step['kind'], 'request'>;
+  kind: Exclude<Step['kind'], 'request' | 'dead' | 'slow' | 'left'>;
   text: string;
   /** Where it began and ended, on the visitor's clock. */
   at: number;
@@ -18,6 +18,10 @@ export interface Act {
   errors: string[];
   causes: Cause[];
   rage: boolean;
+  /** What else there is to say of it, which is no problem: nothing came of the click, it was slow, the form was never sent, or they went straight back from the page. */
+  mark?: 'dead' | 'slow' | 'left' | 'back';
+  /** How long it took, when it was slow. */
+  took?: number;
 }
 
 /** A break this soon after a click is put down to that click, as on the server. */
@@ -26,15 +30,19 @@ const SOON = 5000;
 const SENT = 500;
 /** An error this soon after a request that failed is what came of it, as on the server. */
 const CAME_OF = 1000;
+/** They went straight back from a page if they were on it for less than this. Shorter than the first, it was the app that sent them on. */
+const SENT_ON = 500, QUICK = 10000;
 
 export function actsOf(steps: Step[]): Act[] {
   const acts: Act[] = [], stacks = new Map<string, Frame[]>();
   let refused: { act: Act; at: number } | undefined;
   for (const step of steps) {
-    const { at, kind } = step, broke = isBreak(step), text = kind === 'request' ? requestWords(step) : step.text;
+    const { at, kind } = step;
+    if (kind === 'dead' || kind === 'slow' || kind === 'left') { remark(acts, step); continue; }
+    const broke = isBreak(step), text = kind === 'request' ? requestWords(step) : step.text;
     // A stack is only sent when it is not the one that was last sent for the same error.
-    if (kind === 'error' && step.stack !== undefined) stacks.set(text, step.frames ?? framesOf(step.stack));
-    const cause = (): Cause => ({ step, text, frames: kind === 'error' ? stacks.get(text) ?? [] : [] });
+    if ((kind === 'error' || kind === 'console') && step.stack !== undefined) stacks.set(text, step.frames ?? framesOf(step.stack));
+    const cause = (): Cause => ({ step, text, frames: kind !== 'request' ? stacks.get(text) ?? [] : [] });
     const because = (a: Act, attempt = a.tries.at(-1)!) => {
       if (!a.causes.some(c => c.text === text)) a.causes.push(cause());
       if (a === acts.at(-1)) a.to = Math.max(a.to, at);
@@ -42,6 +50,12 @@ export function actsOf(steps: Step[]): Act[] {
       attempt.broke = true;
       if (!a.errors.includes(text)) a.errors.push(text);
     };
+    if (kind === 'console') {
+      const last = acts.at(-1);
+      if (last && (last.kind === kind || at - last.tries.at(-1)!.at <= SOON)) because(last);
+      else acts.push({ kind, text, at, to: at, tries: [{ at, broke }], errors: [], causes: [cause()], rage: false });
+      continue;
+    }
     if (kind === 'request') {
       // It belongs to what was done before it went out, though the answer can be later than the next thing.
       const from = at - (step.took ?? 0), i = acts.findLastIndex(a => a.at <= from), a = acts[i];
@@ -75,22 +89,55 @@ export function actsOf(steps: Step[]): Act[] {
     acts.push({ kind: kind === 'rage' ? 'click' : kind === 'request' ? 'error' : kind, text, at, to: at, tries: [{ at, broke }], errors: broke ? [text] : [], causes: broke ? [cause()] : [], rage: kind === 'rage' });
     if (kind === 'request') refused = { act: acts.at(-1)!, at };
   }
+  quickBacks(acts);
   return acts;
+}
+
+/** Puts what the recorder found out later with what it is about. */
+function remark(acts: Act[], { kind, at, text, took = 0 }: Step) {
+  const from = at - took, same = (a: Act) => a.text.toLowerCase() === text.toLowerCase();
+  if (kind === 'left') {
+    const field = acts.findLast(a => a.kind === 'fill' && same(a) && a.to >= from - 50);
+    if (field) field.mark = kind;
+    // A field is only told of when it is left, and they can have closed the page before that.
+    else acts.push({ kind: 'fill', text, at, to: at, tries: [{ at, broke: false }], errors: [], causes: [], rage: false, mark: kind });
+    return;
+  }
+  const a = acts.findLast(a => a.kind === 'click' && same(a) && a.tries.some(t => Math.abs(t.at - from) <= 50)) ?? (kind === 'slow' ? acts.findLast(a => a.kind === 'page' && a.text === text) : undefined);
+  if (!a || (kind === 'slow' && (a.mark === 'dead' || (a.took ?? 0) > took))) return;
+  a.mark = kind as 'dead' | 'slow';
+  if (kind === 'slow') a.took = took;
+}
+
+/** Marks the pages they went straight back from, without doing more there than to click once: that can be the way back. */
+function quickBacks(acts: Act[]) {
+  const pages = acts.flatMap((a, i) => a.kind === 'page' ? [i] : []);
+  for (let n = 1; n < pages.length - 1; n++) {
+    const i = pages[n]!, next = pages[n + 1]!, a = acts[i]!, was = acts[pages[n - 1]!]!, then = acts[next]!, stayed = then.at - a.at, did = acts[i + 1]!;
+    if (!a.mark && was.text === then.text && a.text !== was.text && stayed >= SENT_ON && stayed < QUICK && (next === i + 1 || (next === i + 2 && did.kind === 'click' && !did.errors.length))) a.mark = 'back';
+  }
 }
 
 const WORDS = { page: 'opened ', click: 'clicked ', rage: 'clicked ', fill: 'filled in ', submit: 'sent ', moment: '' };
 export function wordsOf(a: Act) {
   const n = a.kind === 'click' || a.kind === 'error' ? a.tries.length : 1;
-  return (a.kind === 'error' ? 'something broke' : a.kind === 'report' ? 'wrote ' + quote(a.text) : WORDS[a.kind] + a.text) + (n > 1 ? ' ' + n + ' times' : '');
+  return (a.kind === 'error' ? 'something broke' : a.kind === 'console' ? 'an error in the console' : a.kind === 'report' ? 'wrote ' + quote(a.text) : WORDS[a.kind] + a.text) + (n > 1 ? ' ' + n + ' times' : '');
 }
 
-/** What went wrong with it, in the words of a stamp, or empty. */
+/** What went wrong with it, or what else there is to say of it, in the words of a stamp, or empty. */
 export function stampOf(a: Act) {
   const n = a.tries.length, broke = a.tries.filter(t => t.broke).length;
   if (a.kind === 'error') return '';
   if (broke) return n === 1 ? 'broke' : broke === n ? 'broke every time' : 'broke ' + (broke === 1 ? 'once' : broke + ' times');
-  return a.rage ? 'kept clicking' : '';
+  if (a.rage) return 'kept clicking';
+  return a.mark ? { dead: 'nothing happened', slow: 'slow, ' + long(a.took), left: 'never sent', back: 'went back' }[a.mark] : '';
 }
+
+/** The ink of that stamp: red is a problem, tan is someone who clicked in vain, and grey is only good to know. */
+export const inkOf = (a: Act) => a.errors.length ? '' : a.rage || a.mark === 'dead' ? ' rage' : ' wrote';
+
+/** What is shown first of why: what broke, before what did not. */
+export const firstOf = (a: Act) => a.causes.find(c => isBreak(c.step)) ?? a.causes[0];
 
 /** The package a call is in, or empty for the app's own code. */
 export const packageOf = (f: Frame) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(f.file)?.[1] ?? '';
@@ -101,10 +148,11 @@ export function plainError({ text, frames }: Cause) {
   return frames.length ? plain.replace(/ \([^()\s]*:\d+\)$/, '') : plain;
 }
 
-export const tookWords = (ms = 0) => 'after ' + (ms < 100 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s');
+const long = (ms = 0) => ms < 100 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
+export const tookWords = (ms = 0) => 'after ' + long(ms);
 
 /** What a request was answered with, in the words of a stamp. */
-export const answerOf = ({ status = 0 }: Step) => status > 0 ? String(status) : status ? 'offline' : 'no answer';
+export const answerOf = (step: Step) => isSlow(step) ? 'slow' : step.status! > 0 ? String(step.status) : step.status ? 'offline' : 'no answer';
 
 /**
  * Where time is on the row of stops. Every stop has the same room, however little time it took, and more of it

@@ -1,5 +1,5 @@
 // The card that says why a step broke: the request that failed, the error, and the code that led to it.
-import { isBreak } from '../broke.ts';
+import { isBreak, isSlow } from '../broke.ts';
 import type { Frame } from '../types.ts';
 import { answerOf, packageOf, plainError, stampOf, tookWords, wordsOf, type Act, type Cause } from './acts.ts';
 import { icon } from './icons.ts';
@@ -89,13 +89,14 @@ function handOver(text: () => string, inside: string, issue: string | null) {
 
 /** `text` is what an agent gets, `inside` says what is in it, and `issue` is where one is opened, if the app says where its code is. */
 export function reasons(a: Act, close: () => void, text: () => string, inside: string, issue: string | null): HTMLElement[] {
-  const top = make('div', 'top'), shut = make('button', 'btn quiet icon'), body = make('div', 'why'), broke = a.causes.some(c => isBreak(c.step));
+  const top = make('div', 'top'), shut = make('button', 'btn quiet icon'), body = make('div', 'why'), broke = a.causes.some(c => isBreak(c.step)), asked = a.causes.filter(c => c.step.kind === 'request');
+  const calm = asked.some(c => !isSlow(c.step)) ? 'a request failed' : asked.length ? 'a request was slow' : 'an error in the console';
   shut.innerHTML = icon('close'); shut.setAttribute('aria-label', 'Close');
   shut.addEventListener('click', close);
-  top.append(make('h3', '', !broke ? 'a request failed' : stampOf(a) || wordsOf(a)), shut);
+  top.append(make('h3', '', !broke ? calm : stampOf(a) || wordsOf(a)), shut);
   for (const c of a.causes.slice(0, MOST)) {
     if (c.step.kind === 'request') body.append(request(c));
-    else { body.append(make('p', '', plainError(c) || 'an error without a message')); if (c.frames.length) body.append(calls(c.frames)); }
+    else { if (c.step.kind === 'console' && (broke || asked.length)) body.append(make('p', 'soft', 'in the console')); body.append(make('p', '', plainError(c) || 'an error without a message')); if (c.frames.length) body.append(calls(c.frames)); }
   }
   if (a.causes.length > MOST) body.append(make('p', 'soft', 'and ' + (a.causes.length - MOST) + ' more'));
   if (broke && a.causes.every(c => c.step.kind === 'request')) body.append(make('p', 'soft', 'the page threw no error after it.'));

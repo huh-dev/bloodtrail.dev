@@ -5,7 +5,7 @@
 [Website](https://bloodtrail.dev) · [Docs](https://bloodtrail.dev/docs/) · [Privacy](https://bloodtrail.dev/privacy/) · [Report a bug](https://github.com/huh-dev/bloodtrail.dev/issues)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-DC1F3A)](LICENSE)
-![Recorder: 13 kB gzipped](https://img.shields.io/badge/recorder-13_kB_gzipped-DC1F3A)
+![Recorder: 15 kB gzipped](https://img.shields.io/badge/recorder-15_kB_gzipped-DC1F3A)
 
 </div>
 
@@ -72,7 +72,7 @@ There is a complete app in [`examples/next`](examples/next), with both.
 
 1. **Records the visit.** The recorder reads the page once, then sends only what changes, with the pointer, the scrolling and the clicks. It follows one browser tab. After 30 minutes without the visitor doing anything, the visit is over.
 2. **Masks what people type.** Every character becomes a star in their browser, before anything is sent.
-3. **Notices trouble.** It marks errors, requests that failed, and rage clicks: three clicks on the same thing within a second.
+3. **Notices trouble.** It marks errors, requests that failed, and rage clicks: three clicks on the same thing within a second. It also shows what throws no error: a button that does nothing, a slow page, click or request, a form that was filled in and never sent, and a page they went straight back from.
 4. **Asks the visitor.** When something breaks, they can write what happened. You read it next to the replay.
 5. **Shows you the steps.** Everything the visitor did is on one row below the replay. A button pressed 19 times is one stop, with a mark for each press. Click one that broke to see why: the request that failed, the error, and the code that led to it. One button copies it all for your coding agent.
 6. **Cleans up.** Visits are deleted after 14 days, and no more than 500 are kept. You can change both.
@@ -118,7 +118,7 @@ Without a bundler, serve the folder `node_modules/bloodtrail/dist/browser` and i
 
 | | |
 | --- | --- |
-| `start({ endpoint, user, ask, record })` | Starts recording, or carries on with this tab's visit |
+| `start({ endpoint, user, ask, record, share, atLeast, console })` | Starts recording, or carries on with this tab's visit |
 | `stop()` | Stops, and forgets the visit in this tab |
 | `identify(user)` | Says who it is once you know, or `null` when they sign out. Someone else starts a new visit |
 | `moment(name)` | Names something that happened, such as a declined payment. It is a step of the visit, and a [moment](#all-of-it-or-only-the-moments) to record |
@@ -145,11 +145,25 @@ To not save those at all, pick that in the settings of the dashboard, or set `ke
 
 You can record all of one page and only the moments of another: `record={pathname === '/checkout' ? 'all' : 'moments'}`.
 
+### Fewer visits
+
+On a busy site, record a share of the visits, and leave out those that were over at once:
+
+```tsx
+<BloodtrailRecorder share={0.1} atLeast={5} />
+```
+
+`share` is a number from 0 to 1, here one visit in ten. It is drawn once for each tab, and a visit that is being recorded goes on. `atLeast` is in seconds, until the visitor last did something. Until a visit is that long it waits in their browser, and it is sent at once if something goes wrong or you name a `moment()`. The dashboard does not count visits that are left out.
+
+### The console
+
+`<BloodtrailRecorder console />` also shows what your page writes with `console.error`. It is off by default, since a console can hold anything. Only words are sent, never what is in an object, and without email addresses, long numbers and query strings.
+
 **Consent.** Nothing is recorded until you call `start()` or `enabled` is true. If you need consent, wait for it: `<BloodtrailRecorder enabled={hasConsent} />`.
 
 ## Player and dashboard
 
-The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits went fine this week and the week before, on which days there were problems, the problems themselves and the latest replays. Each problem unfolds to what its visits have in common, such as "all 9 on iOS", when other visits mostly do not. From there you go to all visits with the same problem, or to every replay. The list of replays can be searched, and filtered by what happened, when, and the browser and system. A visit you delete goes to the trash, where you can restore it or delete it for good.
+The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits went fine this week and the week before, on which days there were problems, the problems themselves and the latest replays. Each problem unfolds to what its visits have in common, such as "all 9 on iOS", when other visits mostly do not. From there you go to all visits with the same problem, or to every replay. The list of replays can be searched, filtered by what happened, when, and the browser and system, and grouped by problem, visitor, day, browser, or phone or desktop. A visit you delete goes to the trash, where you can restore it or delete it for good.
 
 If the dashboard has a page to itself, `back="/admin"` puts a button in it that leads back to your app.
 
@@ -207,7 +221,7 @@ The player and dashboard come with their own typeface, 19 kB that is only loaded
 .replay { --bloodtrail-accent: #0a5; --bloodtrail-font: Inter, sans-serif; }
 ```
 
-In the dashboard's settings each viewer can choose light or dark, plain bars instead of the blood, and turn the keyboard shortcuts off. They can also hide the list of visits beside a replay. That is kept in their browser. The settings also show how many visits are kept, and how near that is to `maxVisits` and `keepDays`. For everyone, you can pick there after how many days visits are deleted.
+In the dashboard's settings each viewer can choose light or dark, plain bars instead of the blood, and turn the keyboard shortcuts off. They can also hide the list of visits beside a replay, and pick what it is grouped by. That is kept in their browser. The settings also show how many visits are kept, and how near that is to `maxVisits` and `keepDays`. For everyone, you can pick there after how many days visits are deleted.
 
 They live in a shadow root, so your styles and theirs do not mix. Recorded pages play in a sandboxed frame where their scripts cannot run.
 
@@ -215,8 +229,9 @@ They live in a shadow root, so your styles and theirs do not mix. Recorded pages
 
 - Everything typed is masked before it is sent. The one exception is what a visitor writes in bloodtrail's own question: that is kept, with email addresses and long numbers taken out. In a replay you see where someone is typing and stars for the text. Numbers, dates, choices and sliders just say "hidden".
 - A recording shows when keys were pressed and how many characters there are, never which. For passwords and fields in `data-trail-mask` it shows only the length, once the visitor leaves the field.
+- What your page writes in the console is only sent if you [ask for it](#the-console).
 - Query strings and `#` parts are cut from the addresses of pages and requests, error messages and stack traces, since they often carry tokens.
-- Of a request, only one that failed is noted: its method, address, status and how long it took. What was sent or answered, and the headers, are never read.
+- Of a request, only one that failed, or that the visitor waited over 3 seconds for, is noted: its method, address, status and how long it took. What was sent or answered, and the headers, are never read.
 - What is in a page but not shown on it is not sent: hidden fields, `<meta>` tags, the title, scripts and `onclick` handlers. They often carry tokens too.
 - **Text on the page is recorded unless you mark it.** `data-trail-mask` hides the text in an element, also in `title`, `alt` and the like, and `data-trail-block` leaves the element out. A page that repeats what someone types, such as a preview or a code editor that draws its own text, has it as text on the page, so mark that too.
 - With [`record="moments"`](#all-of-it-or-only-the-moments), the page itself is only sent when something goes wrong.

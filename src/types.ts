@@ -1,15 +1,18 @@
-export type StepKind = 'page' | 'click' | 'rage' | 'error' | 'fill' | 'submit' | 'report' | 'request' | 'moment';
+export type StepKind = 'page' | 'click' | 'rage' | 'error' | 'fill' | 'submit' | 'report' | 'request' | 'moment' | 'dead' | 'slow' | 'left' | 'console';
 
-/** One thing the visitor did, or that happened to them. A `moment` is one the app named itself, with `moment()`. `at` is the visitor's clock, in milliseconds. */
+/**
+ * One thing the visitor did, or that happened to them. A `moment` is one the app named itself, with `moment()`. Three say something about
+ * a step before them with the same text, and none is a problem: a `dead` click is one the page did not change for, `slow` is a click that was
+ * answered late or a page that was late to show, and `left` is the last field of a form that was filled in and never sent. `at` is the visitor's clock, in milliseconds. */
 export interface Step {
   at: number;
   kind: StepKind;
   text: string;
-  /** What a request that failed was answered with. 0 is no answer, and -1 is that the visitor was offline. */
+  /** What a request was answered with. Under 400 it was only slow. 0 is no answer, and -1 is that the visitor was offline. */
   status?: number;
-  /** How long that request took, in milliseconds. `at` is when it failed. */
+  /** How long it took, in milliseconds: a request, a slow page, or from the click or the last key on. `at` is the end of it. */
   took?: number;
-  /** The calls that led to an error, as the browser words them. Missing if the last error with this text had the same. Empty if there were too many to tell. */
+  /** The calls that led to an error, or to one in the console, as the browser words them. Missing if the last error with this text had the same. Empty if there were too many to tell. */
   stack?: string;
   /** The same calls in your own code, worked out with `sourceMap` when the visit is read. */
   frames?: Frame[];
