@@ -265,3 +265,12 @@ test('what a request and an error bring along is checked too', async () => {
   assert.deepEqual([Object.keys(steps[1]!), steps[1]!.stack!.length], [['at', 'kind', 'text', 'stack'], 4000]);
   assert.deepEqual(steps[2], { at: 3, kind: 'error', text: 'x' });
 });
+
+test('the address of the repo goes along with a recording, and one that makes no sense is refused', async () => {
+  for (const [repo, url] of [['you/app', 'https://github.com/you/app'], ['https://git.example.com/you/app.git', 'https://git.example.com/you/app'], ['https://github.com/you/app/', 'https://github.com/you/app'], [undefined, undefined]]) {
+    const { send, read } = app(fileStorage(await folder()), repo ? { repo } : {});
+    await send(batch('a1'));
+    assert.equal((await read()).repo, url);
+  }
+  for (const repo of ['app', 'javascript:alert(1)//a/b', 'https://github.com/you', 'you/app?x']) assert.throws(() => app(fileStorage('x'), { repo }), /repo/);
+});

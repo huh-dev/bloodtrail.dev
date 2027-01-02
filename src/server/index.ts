@@ -39,6 +39,11 @@ export interface BloodtrailOptions {
    * own. Only used when a visit is opened.
    */
   sourceMap?: FindMap;
+  /**
+   * Where your code is, such as `you/your-app` on GitHub, or the whole address of a server of your own. Then a problem can
+   * be opened as an issue there.
+   */
+  repo?: string;
 }
 
 export interface Bloodtrail {
@@ -60,6 +65,13 @@ export interface Bloodtrail {
 
 /** The largest batch the recorder may send. */
 const MAX_BODY = 4 * 1024 * 1024, DAY = 86400e3, SWEEP_EVERY = 60e3;
+
+/** The address of a repo, from a short name or the address itself. */
+function repoOf(repo: string) {
+  const url = /^[\w.-]+\/[\w.-]+$/.test(repo) ? 'https://github.com/' + repo : repo;
+  if (!/^https?:\/\/[^/\s?#]+\/[\w.-]+\/[\w.-]+\/?$/.test(url)) throw new Error('bloodtrail: `repo` should be like "you/your-app", or the address of the repo.');
+  return url.replace(/\/$/, '').replace(/\.git$/, '');
+}
 
 /** Everything in a stream, or null if there is too much of it. */
 async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array<ArrayBuffer> | null> {
@@ -94,6 +106,7 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
   if (typeof authorize !== 'function') throw new Error('bloodtrail: `authorize` is missing. It decides who may watch recordings, so there is no default.');
   const path = '/' + (options.path ?? '/api/bloodtrail').replace(/^\/+|\/+$/g, '');
   const origins = new Set((options.origins ?? []).map(origin => origin.replace(/\/+$/, '')));
+  const repo = options.repo && repoOf(options.repo);
   let swept = 0;
 
   async function sweep() {
@@ -167,6 +180,7 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
       visit: found.visit,
       steps: sourceMap ? await withSource(steps, sourceMap) : steps,
       events: found.batches.flatMap(b => b.events).sort((a, b) => a.timestamp - b.timestamp),
+      ...repo && { repo },
     };
   }
   const remove = async (id: string) => validId(id) && storage.remove(id);

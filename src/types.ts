@@ -84,4 +84,10 @@ export interface Visit {
 export interface ReplayEvent { type: number; timestamp: number; data?: unknown }
 
 /** Everything needed to play a visit. */
-export interface Recording { visit: Visit; steps: Step[]; events: ReplayEvent[] }
+export interface Recording {
+  visit: Visit;
+  steps: Step[];
+  events: ReplayEvent[];
+  /** The address of your repo, for the button that opens an issue. Missing without the `repo` option. */
+  repo?: string;
+}

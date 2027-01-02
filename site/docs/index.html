@@ -371,6 +371,7 @@ const player = mountPlayer(document.querySelector('#replay'), { visit: ticket.vi
 <p>Click a stop that broke to see the failed request, the error and the calls that led to it. With <a href="#source-maps">source maps</a> they point to your own code.</p>
 <p><strong>Copy for your agent</strong> copies the problem as text for a coding agent: what broke, what the visitor did and wrote in the question, and their browser. Never what they typed in fields, or your id for them.</p>
 <p>Anyone can send a recording, so it could be written to fool an agent. The text warns the agent, but treat it like a bug report from a stranger.</p>
+<p><strong>Open an issue</strong> is there when the server has a <a href="#options"><code>repo</code></a>. It opens a new issue with the same text, without what the visitor wrote. Read it before you submit it: a public repo is for everyone.</p>
 <h3 id="in-your-own-dashboard">In your own dashboard</h3>
 <p>List the visits on your own page and put the player where you want it. It brings its controls, the steps and <a href="#why-it-broke">why it broke</a>.</p>
 <p><code>trail.visits()</code> gives you the list. Export <code>trail</code> from a file of its own to use it anywhere. In Next.js:</p>
@@ -501,6 +502,7 @@ export const trail = createBloodtrail({
 <tr><th scope="row"><code>maxVisitBytes</code></th><td>20 MB</td><td>A longer visit stops being recorded.</td></tr>
 <tr><th scope="row"><code>keepSteps</code></th><td>the dashboard’s setting</td><td><code>false</code> saves nothing of a visit with <a href="#record-only-the-moments">only steps</a>. Set here, it cannot be changed in the dashboard.</td></tr>
 <tr><th scope="row"><code>sourceMap(script)</code></th><td>none</td><td>Finds the <a href="#source-maps">source map</a> of a script.</td></tr>
+<tr><th scope="row"><code>repo</code></th><td>none</td><td>Your repo, such as <code>you/your-app</code> on GitHub, or its whole address. Adds a button that <a href="#why-it-broke">opens an issue</a>.</td></tr>
 </tbody>
 </table>
 <h3 id="source-maps">Source maps</h3>

@@ -112,9 +112,10 @@ export const PLAYER = `.app { padding: var(--inset, 16px); }
 .calls .theirs { color: var(--ink-3); }
 .calls .src { grid-column: 1 / -1; margin: 4px 0 6px; padding: 5px 10px; border-radius: 4px; white-space: pre-wrap; }
 /* Stays at the foot of the card, however long the stack is. */
-.foot { position: sticky; bottom: -14px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 2ch; margin: 6px -16px -14px; padding: 8px 16px 14px; background: var(--ground); }
-.foot .btn { min-width: 29ch; background: var(--ink); color: var(--ground); font-weight: 700; }
-.foot .btn:hover { background: color-mix(in srgb, var(--ink), var(--ground) 14%); }
+.foot { position: sticky; bottom: -14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 2ch; margin: 6px -16px -14px; padding: 8px 16px 14px; background: var(--ground); }
+.foot button.btn { min-width: 29ch; background: var(--ink); color: var(--ground); font-weight: 700; }
+.foot a.btn { color: var(--ink); text-decoration: none; }
+.foot button.btn:hover { background: color-mix(in srgb, var(--ink), var(--ground) 14%); }
 .foot p, .foot textarea { width: 100%; }
 .foot textarea { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line-lit); border-radius: 4px; background: var(--box); color: var(--ink); font: inherit; resize: none; }
 .src mark { background: none; color: var(--red-text); text-decoration: underline wavy 1px; text-underline-offset: 4px; }
