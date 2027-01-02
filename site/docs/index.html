@@ -59,6 +59,7 @@
       <ul>
         <li><a href="#start-it"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#play"/></svg></i>Start it</a></li>
         <li><a href="#record-only-the-moments"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#moment"/></svg></i>Only the moments</a></li>
+        <li><a href="#record-fewer-visits"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#person"/></svg></i>Record fewer visits</a></li>
         <li><a href="#functions"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#code"/></svg></i>Functions</a></li>
         <li><a href="#wait-for-consent"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#check"/></svg></i>Wait for consent</a></li>
         <li><a href="#what-a-visit-is"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#window"/></svg></i>What a visit is</a></li>
@@ -235,6 +236,9 @@ start({ user: session?.userId ?? null });</code></pre></figure>
 <tr><th scope="row"><code>user</code></th><td>not known</td><td>Your own id for the visitor. <code>null</code> means signed out.</td></tr>
 <tr><th scope="row"><code>ask</code></th><td><code>true</code></td><td>Asks the visitor what happened when something breaks.</td></tr>
 <tr><th scope="row"><code>record</code></th><td><code>'all'</code></td><td>Records all of a visit, or <a href="#record-only-the-moments">only the moments</a>.</td></tr>
+<tr><th scope="row"><code>share</code></th><td><code>1</code></td><td>The <a href="#record-fewer-visits">share of the visits</a> that is recorded, from 0 to 1.</td></tr>
+<tr><th scope="row"><code>atLeast</code></th><td><code>0</code></td><td>Leaves out visits <a href="#record-fewer-visits">shorter than this</a>, in seconds.</td></tr>
+<tr><th scope="row"><code>console</code></th><td><code>false</code></td><td>Also writes down <a href="#what-it-writes-down"><code>console.error</code></a>.</td></tr>
 <tr><th scope="row"><code>enabled</code></th><td><code>true</code></td><td>React only. False stops recording.</td></tr>
 </tbody>
 </table>
@@ -259,6 +263,15 @@ moment('Payment declined');</code></pre></figure>
 <p>What led to a moment is there from the page before too. If that page is very large, over about 1 MB, it begins on the new one.</p>
 <p>Pages can differ. To record all of the checkout and only the moments elsewhere, with React:</p>
 <figure class="code"><pre tabindex="0"><code>&lt;BloodtrailRecorder record={pathname === '/checkout' ? 'all' : 'moments'} /&gt;</code></pre></figure>
+<h3 id="record-fewer-visits">Record fewer visits</h3>
+<p>For a busy site: one visit in ten, and none that were over within 5 seconds.</p>
+<figure class="code"><figcaption>With React</figcaption><pre tabindex="0"><code>&lt;BloodtrailRecorder share={0.1} atLeast={5} /&gt;</code></pre></figure>
+<figure class="code"><figcaption>Without React</figcaption><pre tabindex="0"><code>start({ share: 0.1, atLeast: 5 });</code></pre></figure>
+<ul>
+<li><strong><code>share</code></strong> is drawn once for each tab. A visit that is being recorded goes on, also on a page with a smaller share.</li>
+<li><strong><code>atLeast</code></strong> counts until the visitor last did something. Until then the visit waits in their browser. It is sent at once if something goes wrong, they write to you, or you name a <code>moment()</code>.</li>
+</ul>
+<p>The dashboard does not count the visits that are left out.</p>
 <h3 id="functions">Functions</h3>
 <table>
 <thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
@@ -298,8 +311,22 @@ moment('Payment declined');</code></pre></figure>
 <tr><th scope="row"><svg class="ic red" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#error"/></svg>Failed request</th><td>Answered with 400 or more, or not at all. Not if it was called off.</td></tr>
 <tr><th scope="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#report"/></svg>Message</th><td>What the visitor wrote.</td></tr>
 <tr><th scope="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#moment"/></svg>Moment</th><td>Your app called <code>moment()</code>.</td></tr>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#hourglass"/></svg>Slow request</th><td>It went well, but the visitor waited over 3 seconds for it: it came of what they just did, or of a page that just opened.</td></tr>
+<tr><th scope="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="../icons.svg#terminal"/></svg>Console</th><td>Your page called <code>console.error</code>. Only with <a href="#start-it"><code>console</code></a>.</td></tr>
 </tbody>
 </table>
+<p>Some things only show a while later. They are stamped on the step they are about:</p>
+<table>
+<thead><tr><th scope="col">Stamp</th><th scope="col">When</th></tr></thead>
+<tbody>
+<tr><th scope="row">Nothing happened</th><td>A click on a button or a link, and nothing on the page changed for 7 seconds, or until they went on to something else after 2.</td></tr>
+<tr><th scope="row">Slow</th><td>A click the page answered after 2 seconds or more, or a page whose largest part was drawn after 4 or more.</td></tr>
+<tr><th scope="row">Never sent</th><td>The last field of a form that was filled in and left. Not a search.</td></tr>
+<tr><th scope="row">Went back</th><td>They were back on the page before within 10 seconds, and did nothing there.</td></tr>
+</tbody>
+</table>
+<p>These, slow requests and the console are only shown. None is a problem, and none is a <a href="#record-only-the-moments">moment</a>. A button that draws on a <code>&lt;canvas&gt;</code>, downloads a file or opens another window is not said to do nothing.</p>
+<p>Of the console only words are kept, never what is in an object, and without email addresses, long numbers and query strings. Each is written down once, and at most 50 on a page.</p>
 <p>A failed request is a problem if the status is 500 or more, or your own site did not answer. Others, such as a 404 or a blocked tracker, are shown but do not mark the visit.</p>
 <p>Only the method, the address without its query, the status and the time are kept. For this the recorder wraps <code>fetch</code> and <code>XMLHttpRequest</code>, without changing your requests.</p>
 <p>Images are loaded from their own address. Not recorded: <code>&lt;canvas&gt;</code>, frames from other sites, video playback and selected text.</p>
@@ -333,10 +360,10 @@ const dashboard = mountDashboard(document.querySelector('#visits'));</code></pre
 <p>It fills its height, at least 480px. Its pages:</p>
 <ul>
 <li><strong>Overview</strong>: the problems of the last 14 days, or fewer if <a href="#options"><code>keepDays</code> or <code>maxVisits</code></a> leaves less, and how many visits went fine in the last 7 days and the 7 before. Click a day to see its visits, or a problem to see what its visits have in common.</li>
-<li><strong>Replays</strong>: every visit, with search and filters: what happened, when, and the browser and system. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
+<li><strong>Replays</strong>: every visit, with search and filters: what happened, when, and the browser and system. They are grouped by problem, or by visitor, day, browser, or phone or desktop, as each viewer picks. A visit with two problems is in both groups. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
 <li><strong>Settings</strong>: light or dark, the blood and the shortcuts, for each viewer, and how near you are to <a href="#options"><code>keepDays</code> and <code>maxVisits</code></a>. And for everyone: after how many days visits are deleted, and whether those with <a href="#record-only-the-moments">only steps</a> are saved.</li>
 </ul>
-<figure class="shot"><a href="replays.webp"><img src="replays.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The replays: a list of visits beside the replay of a checkout. What was typed shows as stars, and the row below says that Pay now was clicked 5 times and broke every time."></a><figcaption>A replay, at the moment the checkout broke. What was typed is only stars.</figcaption></figure>
+<figure class="shot"><a href="replays.webp"><img src="replays.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The replays: the visits, grouped by problem, beside the replay of a checkout. What was typed shows as stars, and the row below says that Pay now was clicked 5 times and broke every time."></a><figcaption>A replay, at the moment the checkout broke. What was typed is only stars.</figcaption></figure>
 <h4 id="what-is-one-problem">What is one problem</h4>
 <p>The same error after the same click. Two errors behind one button are two problems, and a visit that hits both counts in both. The common errors, which every browser words in its own way, are still one.</p>
 <p>A problem says what its visits have in common, such as “all 9 on iOS”, only if there are at least three of them and the other visits mostly do not have it.</p>
@@ -368,7 +395,7 @@ const dashboard = mountDashboard(document.querySelector('#visits'));</code></pre
 const player = mountPlayer(document.querySelector('#replay'), { visit: ticket.visitId });</code></pre></figure>
 <p>It takes <code>visit</code> or a <code>recording</code>, <code>endpoint</code> and <code>theme</code>.</p>
 <h4 id="why-it-broke">Why it broke</h4>
-<p>Click a stop that broke to see the failed request, the error and the calls that led to it. With <a href="#source-maps">source maps</a> they point to your own code.</p>
+<p>Click a stop that broke to see the failed request, the error and the calls that led to it. A slow request and the console open the same way. With <a href="#source-maps">source maps</a> they point to your own code.</p>
 <p><strong>Copy for your agent</strong> copies the problem as text for a coding agent: what broke, what the visitor did and wrote in the question, and their browser. Never what they typed in fields, or your id for them.</p>
 <p>Anyone can send a recording, so it could be written to fool an agent. The text warns the agent, but treat it like a bug report from a stranger.</p>
 <p><strong>Open an issue</strong> is there when the server has a <a href="#options"><code>repo</code></a>. It opens a new issue with the same text, without what the visitor wrote. Read it before you submit it: a public repo is for everyone.</p>

@@ -347,3 +347,17 @@ test('an `onProblem` that fails or never ends does not cost the recording', asyn
   assert.ok(took > 1900 && took < 3500, String(took));
   assert.equal((await read()).visit.errors, 1);
 });
+
+test('what goes wrong in silence is a step and no problem', async () => {
+  const { send, read } = app(fileStorage(await folder()));
+  await send(batch('a1', { steps: [
+    { at: 1, kind: 'page', text: '/' }, { at: 2, kind: 'click', text: 'Save' }, { at: 9000, kind: 'dead', text: 'Save', took: 7000 }, { at: 9001, kind: 'slow', text: '/', took: -5 },
+    { at: 9002, kind: 'left', text: 'Email', took: 30, status: 9 }, { at: 9003, kind: 'console', text: 'bad', stack: 'at x (a.js:1:2)' }, { at: 9004, kind: 'request', text: 'get /x', status: 200, took: 4000 },
+  ] }));
+  const { visit, steps } = await read();
+  assert.deepEqual([visit.errors, visit.rages, visit.reports, visit.more, visit.marks.map(m => m.kind)], [0, 0, 0, undefined, ['page']]);
+  assert.deepEqual(steps.slice(2), [
+    { at: 9000, kind: 'dead', text: 'Save', took: 7000 }, { at: 9001, kind: 'slow', text: '/', took: 0 }, { at: 9002, kind: 'left', text: 'Email', took: 30 },
+    { at: 9003, kind: 'console', text: 'bad', stack: 'at x (a.js:1:2)' }, { at: 9004, kind: 'request', text: 'GET /x', status: 200, took: 4000 },
+  ]);
+});

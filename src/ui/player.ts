@@ -6,8 +6,8 @@ import { icon } from './icons.ts';
 import { shortcuts } from './keys.ts';
 import { withStars } from '../stars.ts';
 import { forAgent, insideOf, issueOf } from './agent.ts';
-import { actsOf, answerOf, layOut, plainError, stampOf, wordsOf, type Act } from './acts.ts';
-import { isBreak } from '../broke.ts';
+import { actsOf, answerOf, firstOf, inkOf, layOut, plainError, stampOf, wordsOf, type Act } from './acts.ts';
+import { isBreak, isSlow } from '../broke.ts';
 import { reasons } from './reasons.ts';
 import { baseOf, clock, get, make, open, problem, quote, statusOf, type Theme } from './shared.ts';
 import { BASE, PLAYER } from './styles.ts';
@@ -289,11 +289,11 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions = {}, insi
       if (broke || a.rage) stop.classList.add(broke ? 'broke-it' : 'raged');
       stop.prepend(make('time', '', clock(a.at - start)));
       text.append(make('span', 'words', wordsOf(a)));
-      if (stamp) text.append(make('span', 'stamp' + (broke ? '' : ' rage'), stamp));
+      if (stamp) text.append(make('span', 'stamp' + inkOf(a), stamp));
       // The row has the same height for every visit. What does not fit is in `showFull`.
-      const first = a.causes[0];
+      const first = firstOf(a);
       if (first) {
-        text.append(make('small', '', first.step.kind === 'request' ? first.step.text + ' ' + answerOf(first.step) : plainError(first)));
+        text.append(make('small', '', isSlow(first.step) ? 'slow: ' + first.step.text : first.step.kind === 'request' ? first.step.text + ' ' + answerOf(first.step) : plainError(first)));
         stop.classList.add('has'); stop.setAttribute('aria-expanded', 'false'); stop.setAttribute('aria-controls', 'card');
       }
       stop.append(text);

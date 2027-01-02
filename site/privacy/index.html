@@ -70,7 +70,7 @@
 <li><strong>How passwords are typed</strong>, and fields in <code>data-trail-mask</code>. Those show only their length, once the visitor leaves the field.</li>
 <li><strong>Query strings and <code>#</code> parts</strong> of the addresses of pages and requests, in error messages and in stack traces. They are cut off.</li>
 <li><strong>What is in a page but not shown on it</strong>: hidden fields, <code>&lt;meta&gt;</code> tags, the title, scripts and <code>onclick</code> handlers. They are not sent.</li>
-<li><strong>Email addresses and long numbers</strong> in what a visitor answers when bloodtrail asks what went wrong. The rest of the answer is kept.</li>
+<li><strong>Email addresses and long numbers</strong> in what a visitor answers when bloodtrail asks what went wrong, and in what it keeps of the console. The rest is kept.</li>
 </ul>
     </section>
     <section aria-labelledby="what-is-recorded">
@@ -79,7 +79,8 @@
 <li>The page as it looked, with its text, and the addresses of its links and images.</li>
 <li>Pointer movement, clicks, scrolling, and which boxes were ticked.</li>
 <li>The <a href="../docs/#what-it-writes-down">steps</a>, with the names of the buttons and fields.</li>
-<li>Requests that failed: the method, the address, the status and how long it took. What was sent or answered is never read.</li>
+<li>Requests that failed, or that the visitor waited over 3 seconds for: the method, the address, the status and how long it took. What was sent or answered is never read.</li>
+<li>What your page writes with <code>console.error</code>, only if you turn on <a href="../docs/#start-it"><code>console</code></a>. Never what is in an object.</li>
 <li>Errors, with the names of the functions and files that led to them.</li>
 <li>The browser, the system, the width of the window, and the <code>user</code> you give it.</li>
 </ul>

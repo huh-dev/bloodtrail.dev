@@ -76,3 +76,36 @@ test('a moment the app names is in its own words, and does not come between a cl
   assert.deepEqual(said(steps([0, 'click', 'Pay'], [100, 'moment', 'Payment declined'], [200, 'error', 'x'], [9000, 'moment', 'Gave up'], [9100, 'error', 'y'])), ['clicked Pay, broke', 'Payment declined', 'Gave up', 'something broke']);
   assert.deepEqual(said(steps([0, 'moment', 'Here'], [1, 'error', 'x'])), ['Here', 'something broke']);
 });
+
+const late = (at: number, kind: StepKind, text: string, took: number): Step => ({ at, kind, text, took });
+
+test('what is found out later is said of what it is about, and is no problem', () => {
+  const acts = actsOf([...steps([0, 'page', '/'], [1000, 'click', 'Save'], [3000, 'click', 'Load']), late(4200, 'slow', '/', 4100), late(6500, 'slow', 'load', 3500), late(8000, 'dead', 'Save', 7000), ...steps([9000, 'fill', 'Email']), late(12000, 'left', 'Email', 3100)]);
+  assert.deepEqual(acts.map(a => [wordsOf(a), stampOf(a), a.errors.length]), [['opened /', 'slow, 4.1 s', 0], ['clicked Save', 'nothing happened', 0], ['clicked Load', 'slow, 3.5 s', 0], ['filled in Email', 'never sent', 0]]);
+});
+
+test('what broke, and clicking on and on, say more than that nothing happened', () => {
+  assert.deepEqual(said([...steps([0, 'click', 'Pay'], [10, 'error', 'x']), late(7000, 'dead', 'Pay', 7000)]), ['clicked Pay, broke']);
+  assert.deepEqual(said([...steps([0, 'click', 'Pay'], [10, 'click', 'Pay'], [20, 'click', 'Pay'], [20, 'rage', 'Pay']), late(7000, 'dead', 'Pay', 7000)]), ['clicked Pay 3 times, kept clicking']);
+});
+
+test('a form that was closed in the middle of a field has that field, and one that was sent before is left alone', () => {
+  assert.deepEqual(said([...steps([0, 'page', '/'], [100, 'fill', 'Name'], [200, 'submit', 'the form']), late(9000, 'left', 'Name', 500)]), ['opened /', 'filled in Name', 'sent the form', 'filled in Name, never sent']);
+  // Nothing to say it of.
+  assert.deepEqual(said([late(9000, 'dead', 'Gone', 500), late(9000, 'slow', '/gone', 500)]), []);
+});
+
+test('going straight back from a page is told, and being sent on by the app is not', () => {
+  const went = (away: number, ...did: [number, StepKind, string][]) => said(steps([0, 'page', '/'], [1000, 'page', '/a'], ...did, [1000 + away, 'page', '/']))[1];
+  assert.equal(went(3000), 'opened /a, went back');
+  assert.equal(went(3000, [3900, 'click', 'Back']), 'opened /a, went back');
+  assert.equal(went(3000, [2000, 'fill', 'Name'], [3900, 'click', 'Save']), 'opened /a');
+  assert.equal(went(200), 'opened /a');
+  assert.equal(went(15000), 'opened /a');
+  assert.deepEqual(said(steps([0, 'page', '/'], [1000, 'page', '/a'], [3000, 'page', '/b'])), ['opened /', 'opened /a', 'opened /b']);
+});
+
+test('the console is with what was just done, or a stop of its own, and a slow request with its click', () => {
+  const acts = actsOf([...steps([0, 'click', 'Save'], [100, 'console', 'bad']), { at: 200, kind: 'request', text: 'GET /x', status: 200, took: 3500 }, { at: 3600, kind: 'request', text: 'GET /x', status: 200, took: 3500 }, ...steps([20000, 'console', 'worse'], [20100, 'console', 'worst'])]);
+  assert.deepEqual(acts.map(a => [wordsOf(a), stampOf(a), a.causes.map(c => c.text)]), [['clicked Save', '', ['bad', 'GET /x was slow']], ['an error in the console', '', ['worse', 'worst']]]);
+});

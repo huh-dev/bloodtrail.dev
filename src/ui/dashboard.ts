@@ -8,7 +8,7 @@ import { daysToPick, drawKept, pictures, SETTINGS, type Limits, type Rules } fro
 import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
 import { TOAST, toasts } from './toast.ts';
-import { bareOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, PARTS, percent, sieve, troubleOf, type Day, type Fine, type Group, type Part, type Shared } from './sums.ts';
+import { bareOf, bunchesOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, PARTS, percent, sieve, troubleOf, WAYS, type Bunch, type Day, type Fine, type Group, type Part, type Shared, type Way } from './sums.ts';
 
 export interface DashboardOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
@@ -38,6 +38,7 @@ const RAIL = `<nav class="rail" id="rail" aria-label="Visits" hidden>
       <div class="seek"><label class="find">${icon('find')}<input type="search" id="search" placeholder="search visits" aria-label="Search visitors, pages and problems"></label><button class="btn quiet icon" id="filter" aria-expanded="false" aria-controls="filters">${icon('filter')}</button></div>
       <div class="filters" id="filters" role="group" aria-label="Filters" hidden></div>
       <div class="seg" id="which" role="group" aria-label="Which visits"><button data-only="">all <span id="all"></span></button><button data-only="problems">problems <span id="bad"></span></button><button data-only="steps" id="bare" title="Visits where nothing happened that is worth a replay" hidden>steps <span id="bares"></span></button></div>
+      <div class="by" id="by"><button class="btn" id="way" aria-haspopup="menu" aria-expanded="false" aria-controls="ways"><span><span class="soft" id="way-how"></span><span id="way-name"></span></span><span class="chevron">${icon('down')}</span></button><div class="menu" id="ways" role="menu" aria-label="Group the visits by" hidden>${Object.entries({ none: 'nothing', ...WAYS }).map(([way, name]) => `<button role="menuitemradio" tabindex="-1" data-way="${way}">${icon('tick')}${name}</button>`).join('')}</div></div>
       <button class="btn chip" id="picked" hidden><span class="cut" id="picks"></span>${icon('close')}</button>
       <button class="btn chip" id="chip" hidden><span class="cut" id="only"></span>${icon('close')}</button>
       <p class="soft" id="alike" hidden></p>
@@ -86,7 +87,7 @@ const who = (v: Visit) => v.user || v.browser || 'someone';
 
 /** What a viewer has chosen for this browser. Without storage it lasts as long as the page. */
 const KEPT = 'bloodtrail:dashboard';
-interface Kept { theme?: Theme; blood?: 'off'; panel?: 'off'; keys?: 'off' }
+interface Kept { theme?: Theme; blood?: 'off'; panel?: 'off'; keys?: 'off'; /** By problem when it is left out. */ group?: Way | 'none' }
 function kept(): Kept { try { return JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Kept; } catch { return {}; } }
 function keep(what: Kept) { try { localStorage.setItem(KEPT, JSON.stringify(what)); } catch { /* it is only a preference */ } }
 
@@ -111,12 +112,16 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   const drawn = new Map<string, string>();
   /** The section that shows, and whether a visit has taken the place of the list, on a phone. */
   let on = '', opened = false;
+  /** How the list is grouped now, and its groups. `within` has the group of each of `shown`, and `among` is the one the open visit was opened from: with two problems it is in two. */
+  let way: Way | null = null, bunches: Bunch[] = [], within: string[] = [], among = '';
+  /** The groups that were opened, and those that were closed while every one is open. */
+  const unshut = new Set<string>(), shut = new Set<string>();
   let at: HTMLElement | null = null, spot: [Visit, number] | null = null;
 
   const player = mountPlayer($('view'), { ...options.endpoint !== undefined && { endpoint: options.endpoint }, theme: mine.theme ?? appTheme }, {
     tool,
     time(now) { const v = current && visits?.find(v => v.id === current); spot = v ? [v, now] : null; follow(); },
-    sought: step => !!group && isWhere(group.wrong, step),
+    sought: step => { const wrong = group?.wrong ?? bunches.find(b => b.key === among)?.wrong; return !!wrong && isWhere(wrong, step); },
     box: view.box, keys,
   });
   const chart = bloodChart($('chart'), one => { day = one; group = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = ''; turn('replays'); });
@@ -151,11 +156,11 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     const now = JSON.stringify(key), box = $(id), first = !drawn.has(id);
     if (drawn.get(id) === now) return false;
     drawn.set(id, now);
-    const name = (n: Element) => (n as HTMLElement).dataset.id, tops = new Map([...box.children].map(n => [name(n), (n as HTMLElement).offsetTop]));
+    const name = (n: Element) => { const { id, within } = (n as HTMLElement).dataset; return within ? within + '\n' + id : id; }, tops = new Map([...box.children].map(n => [name(n), (n as HTMLElement).offsetTop]));
     const active = root.activeElement, part = active && box.contains(active) ? active.closest('[data-id]') : null, focused = part ? name(part) : undefined;
     const nth = part ? [...part.querySelectorAll('button')].indexOf(active as HTMLButtonElement) : -1;
     box.replaceChildren(...rows());
-    const back = focused && [...box.children].find(n => name(n) === focused);
+    const back = focused !== undefined && [...box.querySelectorAll('[data-id]')].find(n => name(n) === focused);
     if (back) (back.querySelectorAll('button')[Math.max(0, nth)] ?? back.querySelector('button') ?? back as HTMLElement).focus({ preventScroll: true });
     if (first || !tops.size) return true;
     for (const n of box.children as HTMLCollectionOf<HTMLElement>) {
@@ -198,13 +203,13 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       chevron.innerHTML = icon('down');
       b.append(make('span', 'n', String(g.visits.length)), stamp(g.kind), make('span', 'what cut', named(g)), make('span', 'alike soft cut', alike[i]!.map(c => c.text).join(', ')), chevron);
       inner.append(details(g, alike[i]!)); fold.append(inner); item.append(b, fold);
-      crease(item);
+      crease(item, g.key === unfolded);
       return item;
     }) : [make('p', 'soft', 'nothing has gone wrong.')]);
   }
-  /** Opens or closes a problem, as `unfolded` says. */
-  function crease(item: HTMLElement) {
-    const open = item.dataset.id === unfolded, [b, fold] = item.children as HTMLCollectionOf<HTMLElement>;
+  /** Opens or closes what is folded in below a button. */
+  function crease(item: HTMLElement, open: boolean) {
+    const [b, fold] = item.children as HTMLCollectionOf<HTMLElement>;
     b!.setAttribute('aria-expanded', String(open)); fold!.inert = !open;
   }
 
@@ -281,12 +286,26 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     $('more').hidden = !more; $('more').textContent = `${shown.length ? more + ' more' : more === 1 ? '1 visit' : more + ' visits'} with only the steps`;
     $('none').hidden = shown.length > 0;
     $('none').textContent = binned ? 'the trash is empty.' : !live.length ? 'no visits.' : !only && !search && !day && !sifted ? 'nothing to replay yet.' : 'no visits match.';
-    if (fill('rows', [minute, binned, group?.key, only, shown], () => shown.map(v => {
+    // The visits of one problem are not grouped by it once more.
+    const wanted = mine.group ?? 'problem';
+    way = binned || (group && wanted === 'problem') || !Object.hasOwn(WAYS, wanted) ? null : wanted as Way;
+    bunches = way ? bunchesOf(shown, way) : [];
+    within = bunches.flatMap(b => b.visits.map(() => b.key));
+    if (way) shown = bunches.flatMap(b => b.visits);
+    $('by').hidden = !live.length; $('list').classList.toggle('bunched', !!way);
+    $('way-how').textContent = way ? 'grouped by ' : 'not grouped'; $('way-name').textContent = way ? WAYS[way] : '';
+    for (const b of $('ways').children as HTMLCollectionOf<HTMLElement>) { b.setAttribute('aria-checked', String(b.dataset.way === (way ?? 'none'))); b.hidden = b.dataset.way === 'problem' && !!group; }
+    // What the heading of the group says is not said again.
+    const told = !!group || way === 'problem';
+    const row = (v: Visit, inside = '') => {
       const item = make('div', 'item'), b = make('button', 'row'), quick = make('button', 'quick'), trouble = problem(v);
       item.dataset.id = v.id;
-      b.append(make('span', 'who cut', who(v)), make('span', 'when', ago(v.last)), strip(v));
-      if (group ? v.report : v.report && !trouble) b.append(make('span', 'says', quote(v.report)));
-      if (!group && trouble) b.append(make('span', 'cut ' + trouble[0], trouble[1]));
+      if (way) item.dataset.within = inside;
+      // One that went fine has nothing on its line.
+      b.classList.toggle('fine', !binned && !troubleOf(v) && !v.marks.some(m => m.kind === 'moment'));
+      b.append(make('span', 'who cut', way === 'visitor' ? v.browser || 'someone' : who(v)), make('span', 'when', way === 'day' ? new Date(v.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ago(v.last)), strip(v));
+      if (told ? v.report : v.report && !trouble) b.append(make('span', 'says', quote(v.report)));
+      if (!told && trouble) b.append(make('span', 'cut ' + trouble[0], trouble[1]));
       if (v.replay === 'none' && (binned || only !== 'steps')) b.append(make('span', 'soft', 'only the steps'));
       if (v.trashed) b.append(make('span', 'soft', 'deleted ' + ago(v.trashed)));
       // Not on the way with Tab: that would be two stops for every visit, and the open one has the same in the player.
@@ -294,18 +313,57 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       quick.title = binned ? 'Restore' : 'Move to the trash'; quick.setAttribute('aria-label', quick.title + ', ' + who(v));
       item.append(b, quick);
       return item;
-    }))) at = null;
+    };
+    if (fill('rows', [minute, binned, group?.key, only, way, bunches.map(b => [b.key, b.name, b.visits.length]), shown], () => way ? bunches.map((g, i) => {
+      const bunch = make('div', 'bunch'), b = make('button', 'heading'), fold = make('div', 'fold'), inner = make('div'), chevron = make('span', 'chevron');
+      bunch.dataset.id = g.key; fold.id = 'bunch-' + i; b.setAttribute('aria-controls', fold.id);
+      b.title = g.name + (g.wrong?.kind === 'broke' && !g.name.includes(messageOf(g.wrong.text)) ? ': ' + messageOf(g.wrong.text) : '');
+      chevron.innerHTML = icon('down');
+      b.append(make('span', 'cut ' + (g.wrong ? { broke: 'bad', rage: 'warn', wrote: '' }[g.wrong.kind] : ''), g.name), make('span', 'n', String(g.visits.length)), chevron);
+      inner.append(...g.visits.map(v => row(v, g.key))); fold.append(inner); bunch.append(b, fold);
+      crease(bunch, isOpen(g.key));
+      return bunch;
+    }) : shown.map(v => row(v)))) at = null;
+    creases();
     mark();
   }
+  /** Every group is open while someone searches, or when there is only one. */
+  const loose = () => bunches.length === 1 || !!$<HTMLInputElement>('search').value.trim();
+  const isOpen = (key: string) => loose() ? !shut.has(key) : unshut.has(key);
+  function creases() { if (way) for (const b of $('rows').children as HTMLCollectionOf<HTMLElement>) crease(b, isOpen(b.dataset.id!)); }
+  /** Opens a group for a visit in it. Nobody pressed its heading, so it is open at once, and its rows have their places. */
+  function ease(key: string) {
+    if (!way || isOpen(key)) return;
+    unshut.add(key); shut.delete(key);
+    for (const b of $('rows').children as HTMLCollectionOf<HTMLElement>) if (b.dataset.id === key) b.classList.remove('pressed');
+    creases();
+  }
+  const items = () => $('rows').querySelectorAll<HTMLElement>('.item');
+  const rowAt = (i: number) => items()[i]?.querySelector<HTMLElement>('.row');
+  /** Where a visit is in the list: in the group it was opened from, or else in the first that has it. */
+  function placeOf(id: string | null, key: string) { const i = shown.findIndex((v, i) => v.id === id && within[i] === key); return i < 0 ? shown.findIndex(v => v.id === id) : i; }
+  const place = () => placeOf(current, among);
+  /** Opens the visit at a place in the list. */
+  function pick(i: number) { among = within[i] ?? ''; choose(shown[i]!.id); }
+  /** Opens the group the open visit is in, so it can be seen in the list. */
+  function reach() { const i = place(); if (i < 0) return; among = within[i] ?? ''; ease(among); mark(); }
+  /** Scrolls to the open visit. Counted from where its row will rest: it may still be on its way there. */
+  function settle() {
+    const list = $('list'), row = items()[place()];
+    let y = row?.offsetHeight ?? 0;
+    for (let n: HTMLElement | null = row ?? null; n && n !== list; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+    list.scrollTop = Math.max(0, y - list.clientHeight);
+  }
+
   /** Shows which visit is open. */
   function mark() {
-    let row: HTMLElement | undefined;
-    for (const r of $('rows').children as HTMLCollectionOf<HTMLElement>) if (r.dataset.id === current) { row = r; r.firstElementChild!.setAttribute('aria-current', 'true'); } else r.firstElementChild!.removeAttribute('aria-current');
+    const rows = items(), row = rows[place()];
+    for (const r of rows) if (r === row) r.firstElementChild!.setAttribute('aria-current', 'true'); else r.firstElementChild!.removeAttribute('aria-current');
     const strip = row?.querySelector('.strip');
     if (at?.parentElement !== strip) { at?.remove(); at = null; if (strip) { at = make('i', 'at'); strip.append(at); follow(); } }
     const glide = $('glide'), fresh = glide.hidden;
-    // Out of sight it has no place yet.
-    glide.hidden = !row?.offsetHeight;
+    // Out of sight it has no place yet, and in a group its place moves when one above it is opened. There the row has the colour itself.
+    glide.hidden = !!way || !row?.offsetHeight;
     if (!row || glide.hidden) return;
     if (fresh) glide.style.transition = 'none';
     glide.style.height = row.offsetHeight + 'px'; glide.style.transform = `translateY(${row.offsetTop}px)`;
@@ -408,11 +466,9 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     if (to !== 'replays') { $('filters').hidden = true; day = group = null; binned = false; choose(null); draw(); return; }
     if (id) choose(id);
     draw();
-    if (!current || !shown.some(v => v.id === current)) if (!id && shown[0]) { choose(shown[0].id); draw(); }
-    const row = $('rows').querySelector<HTMLElement>('[aria-current]')?.parentElement;
-    // Counted from where the row will rest: it may still be on its way there.
-    const list = $('list');
-    list.scrollTop = row ? Math.max(0, row.offsetTop + row.offsetHeight - list.clientHeight) : 0;
+    if (!current || !shown.some(v => v.id === current)) if (!id && shown[0]) { pick(0); draw(); }
+    reach();
+    settle();
   }
   /** Picks the list a visit is in. */
   function side(id: string | null) { const v = visits?.find(v => v.id === id); binned = !!v?.trashed; only = v && bareOf(v) ? 'steps' : ''; }
@@ -442,7 +498,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     $('down').hidden = true;
     if (first && current) side(current);
     // Straight to a visit, also to the first one that comes in.
-    if (!current && page === 'replays') turn(page); else draw();
+    if (!current && page === 'replays') turn(page); else { draw(); if (first) { reach(); settle(); } }
   }
 
   app.addEventListener('click', e => {
@@ -458,7 +514,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     if (!b || !g) return;
     if (b.hasAttribute('aria-expanded')) {
       unfolded = unfolded === g.key ? null : g.key;
-      for (const other of $('o-problems').children) crease(other as HTMLElement);
+      for (const other of $('o-problems').children as HTMLCollectionOf<HTMLElement>) crease(other, other.dataset.id === unfolded);
       return;
     }
     group = { key: g.key, name: named(g), wrong: g.wrong }; day = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = '';
@@ -466,12 +522,22 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     $($('view').checkVisibility() ? 'watch' : 'list').focus({ preventScroll: true });
   });
   $('rows').addEventListener('click', e => {
+    const over = (e.target as Element).closest<HTMLElement>('.heading');
+    if (over) {
+      const bunch = over.parentElement!, key = bunch.dataset.id!, list = $('list');
+      if (isOpen(key)) { unshut.delete(key); shut.add(key); } else { unshut.add(key); shut.delete(key); }
+      bunch.classList.add('pressed');
+      // The heading stays at the top while its visits go by, so that is where it stays when they are gone.
+      if (!isOpen(key)) list.scrollTop = Math.min(list.scrollTop, bunch.offsetTop);
+      creases();
+      return;
+    }
     const hit = (e.target as Element).closest<HTMLElement>('.item'), v = hit && visits?.find(v => v.id === hit.dataset.id);
     if (!v) return;
     if ((e.target as Element).closest('.quick')) { void move(v.id, !v.trashed); return; }
-    choose(v.id); reveal(true); draw();
+    pick([...items()].indexOf(hit!)); reveal(true); draw();
   });
-  $('search').addEventListener('input', draw);
+  $('search').addEventListener('input', () => { shut.clear(); draw(); });
   $('which').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) sift(b.dataset.only as typeof only); });
   function sift(to: typeof only) { only = to; if (current) draw(); else turn('replays'); }
   /** Opens or closes the filters. */
@@ -481,8 +547,42 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     draw();
     if (open && !box.hidden) box.animate([still.matches ? { opacity: 0 } : { opacity: 0, transform: 'translateY(-6px)' }, {}], { duration: still.matches ? 150 : 240, easing: 'cubic-bezier(.16, 1, .3, 1)' });
   }
+  /** Opens or closes the menu with what to group by. */
+  function offer(open: boolean) {
+    const menu = $('ways');
+    if (menu.hidden !== open) return;
+    menu.hidden = !open; $('way').setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    menu.animate([still.matches ? { opacity: 0 } : { opacity: 0, transform: 'translateY(-6px)' }, {}], { duration: still.matches ? 150 : 180, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    menu.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true });
+  }
+  $('way').addEventListener('click', () => offer(!!$('ways').hidden));
+  $('ways').addEventListener('click', e => {
+    const to = (e.target as Element).closest<HTMLElement>('[data-way]')?.dataset.way as Way | 'none' | undefined;
+    if (!to) return;
+    offer(false); $('way').focus({ preventScroll: true });
+    if (to === (way ?? 'none')) return;
+    mine.group = to; keep(mine);
+    unshut.clear(); shut.clear(); among = '';
+    draw();
+    if (place() < 0 && within.length) ease(within[0]!);
+    reach(); settle();
+  });
+  $('ways').addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
+    // The keys are the menu's while it is open, and none of them is a shortcut.
+    e.preventDefault();
+    const all = [...$('ways').children as HTMLCollectionOf<HTMLElement>].filter(b => !b.hidden), i = all.indexOf(root.activeElement as HTMLElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }[e.key];
+    if (e.key === 'Escape') { offer(false); $('way').focus({ preventScroll: true }); }
+    else if (e.key === 'Enter' || e.key === ' ') all[i]?.click();
+    else if (to !== undefined) all.at(to % all.length)!.focus();
+    else if (e.key.length === 1) [...all.slice(i + 1), ...all.slice(0, i + 1)].find(b => b.textContent!.startsWith(e.key.toLowerCase()))?.focus();
+  });
   // They lie over the list, so they go when someone is done with them: at a press or the focus anywhere else.
-  const leave = (e: Event) => { if (!$('filters').hidden && !e.composedPath().some(n => n === $('filters') || n === $('filter'))) unfold(false); };
+  const leave = (e: Event) => {
+    if (!e.composedPath().includes($('by'))) offer(false);
+    if (!$('filters').hidden && !e.composedPath().some(n => n === $('filters') || n === $('filter'))) unfold(false);
+  };
   document.addEventListener('pointerdown', leave, { signal, capture: true });
   root.addEventListener('focusin', leave, { signal });
   $('filter').addEventListener('click', () => unfold(!!$('filters').hidden));
@@ -497,7 +597,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   $('picked').addEventListener('click', () => { picked = sieve(); sift(only); $('filter').focus({ preventScroll: true }); });
   $('more').addEventListener('click', () => { sift('steps'); $('bare').focus({ preventScroll: true }); });
   $('chip').addEventListener('click', () => { day = group = null; draw(); $('search').focus(); });
-  $('close').addEventListener('click', () => { reveal(false); draw(); ($('rows').querySelector<HTMLElement>('[aria-current]') ?? $(binned ? 'list' : 'search')).focus(); });
+  $('close').addEventListener('click', () => { reveal(false); draw(); reach(); ($('rows').querySelector<HTMLElement>('[aria-current]') ?? $(binned ? 'list' : 'search')).focus(); });
   $('folder').addEventListener('click', () => { binned = !binned; day = group = null; choose(null); turn('replays'); });
 
   // From the search straight to what it found.
@@ -509,16 +609,16 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       if (search.value) { search.value = ''; draw(); } else $($('view').checkVisibility() ? 'watch' : 'list').focus({ preventScroll: true });
     } else if (e.key === 'ArrowDown' || (e.key === 'Enter' && search.value)) {
       e.preventDefault();
-      const v = shown.find(v => v.id === current) ?? shown[0];
-      if (!v) return;
+      const i = Math.max(0, place());
+      if (!shown[i]) return;
       if (e.key === 'Enter') reveal(true);
-      if (e.key === 'Enter' || $('view').checkVisibility()) { choose(v.id); draw(); }
-      const row = rowOf(v.id);
+      if (e.key === 'Enter' || $('view').checkVisibility()) { pick(i); draw(); }
+      ease(within[i] ?? '');
+      const row = rowAt(i);
       (row?.checkVisibility() ? row : $('watch')).focus();
     }
   });
 
-  const rowOf = (id: string) => [...$('rows').children as HTMLCollectionOf<HTMLElement>].find(r => r.dataset.id === id)?.querySelector('button');
   let stepped = 0;
   /** To the next visit in the list. */
   function step(by: 1 | -1, held: boolean) {
@@ -528,13 +628,13 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     const focused = root.activeElement, inRows = $('rows').contains(focused);
     if (!$('view').checkVisibility()) {
       // The list alone, on a phone. Enter opens one.
-      const rows = [...$('rows').querySelectorAll<HTMLElement>('.row')], at = rows.indexOf(focused as HTMLElement);
+      const rows = [...$('rows').querySelectorAll<HTMLElement>('.heading, .row')].filter(r => !r.closest('[inert]')), at = rows.indexOf(focused as HTMLElement);
       rows[at < 0 ? 0 : at + by]?.focus();
     } else {
-      const at = shown.findIndex(v => v.id === current), v = shown[at < 0 ? 0 : at + by];
-      if (!v) return;
-      choose(v.id); draw();
-      const row = rowOf(v.id);
+      const at = place(), to = at < 0 ? 0 : at + by;
+      if (!shown[to]) return;
+      pick(to); draw(); reach();
+      const row = rowAt(to);
       if (inRows) row?.focus({ preventScroll: true });
       row?.scrollIntoView({ block: 'nearest' });
     }
@@ -631,13 +731,15 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   }
   /** After visits have left the list: opens the one that took the place of the open one, and keeps the keyboard there. */
   function close(gone: (v: Visit) => boolean) {
-    const place = shown.findIndex(v => v.id === current), inRows = $('rows').contains(root.activeElement), inView = $('view').contains(root.activeElement);
-    const at = inRows ? shown.findIndex(v => v.id === root.activeElement!.closest<HTMLElement>('.item')?.dataset.id) : place;
-    const left = shown.filter(v => !gone(v)), next = (from: number) => (shown.slice(from).find(v => !gone(v)) ?? left.at(-1))?.id ?? null;
-    const focus = at >= 0 ? next(at) : null;
-    if (place >= 0 && gone(shown[place]!)) { reveal(false); choose(next(place)); }
-    draw();
-    if (inRows || (inView && !root.activeElement?.checkVisibility())) ((focus && rowOf(focus)) || $('list')).focus({ preventScroll: true });
+    const from = place(), item = $('rows').contains(root.activeElement) ? root.activeElement!.closest<HTMLElement>('.item') : null, inView = $('view').contains(root.activeElement);
+    const at = item ? [...items()].indexOf(item) : from;
+    const places = shown.map((v, i) => ({ id: v.id, key: within[i] ?? '', gone: gone(v) })), next = (from: number) => places.slice(from).find(p => !p.gone) ?? places.filter(p => !p.gone).at(-1);
+    const focus = at >= 0 ? next(at) : undefined;
+    if (from >= 0 && places[from]!.gone) { const to = next(from); reveal(false); among = to?.key ?? ''; choose(to?.id ?? null); }
+    draw(); reach();
+    if (!item && !(inView && !root.activeElement?.checkVisibility())) return;
+    if (focus) ease(focus.key);
+    ((focus && rowAt(placeOf(focus.id, focus.key))) || $('list')).focus({ preventScroll: true });
   }
   /** Puts a visit in the trash, or takes it out. It shows at once, and is put back if the server does not agree. */
   async function move(id: string, into: boolean, undoing = false) {
@@ -645,7 +747,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     if (!v || !!was === into) return;
     const wasOpen = current === id, set = (v: Visit, at: number | undefined) => { if (at) v.trashed = at; else delete v.trashed; };
     set(v, into ? Date.now() : undefined);
-    if (undoing && page === 'replays' && !!v.trashed === binned) { choose(id); draw(); } else close(o => o.id === id);
+    if (undoing && page === 'replays' && !!v.trashed === binned) { choose(id); draw(); reach(); } else close(o => o.id === id);
     say(into ? 'moved to the trash.' : 'restored.', { kind: String([into, undoing]), all: n => many(n, 'visit') + (into ? ' moved to the trash.' : ' restored.'), ...!undoing && { does: () => void move(id, !into, wasOpen) } });
     try { await ask('PATCH', '/visits/' + id, { trashed: into }); } catch (e) {
       if (signal.aborted) return;

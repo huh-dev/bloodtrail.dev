@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 // The pages have the blood as a symbol of its own, so it can run.
 const PAGES = ['start', 'recorder', 'player', 'server', 'privacy'];
-const PARTS = ['bars', 'bucket', 'check', 'click', 'code', 'database', 'drop', 'error', 'fill', 'find', 'folder', 'hidden', 'keys', 'link', 'list', 'moment', 'nobody', 'page', 'person', 'play', 'plus', 'rage', 'record', 'report', 'right', 'send', 'slabs', 'sliders', 'window'];
+const PARTS = ['bars', 'bucket', 'check', 'click', 'code', 'database', 'drop', 'error', 'fill', 'find', 'folder', 'hidden', 'hourglass', 'keys', 'link', 'list', 'moment', 'nobody', 'page', 'person', 'play', 'plus', 'rage', 'record', 'report', 'right', 'send', 'slabs', 'sliders', 'terminal', 'window'];
 const LOGOS = ['nextjs', 'express', 'hono', 'svelte', 'astro', 'react', 'javascript', 'html5'];
 
 const sprite = readFileSync(fileURLToPath(import.meta.resolve('bloodicons/sprite.svg')), 'utf8');

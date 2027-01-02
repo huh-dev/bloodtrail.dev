@@ -40,11 +40,14 @@ export async function serve() {
       if (url.pathname.startsWith('/api/answers/')) {
         const how = url.pathname.split('/')[3];
         if (how === 'dies') res.destroy();
+        else if (how === 'late') setTimeout(() => res.writeHead(200).end('{}'), +url.pathname.split('/')[4]);
         else if (how !== 'slow') res.writeHead(+how, { 'Content-Type': 'application/json' }).end('{"secret":"CANARYANSWER"}');
         return;
       }
       // The scripts as an app without a bundler gets them, and the player's parts by themselves.
       const built = url.pathname.match(/^\/(bloodtrail|dist)\/([\w/.-]+\.js)$/);
+      // A page that takes its time.
+      if (url.searchParams.has('wait')) await new Promise(done => setTimeout(done, +url.searchParams.get('wait')));
       const file = built ? here('../../dist/' + (built[1] === 'dist' ? '' : 'browser/') + normalize(built[2])) : join(here('www'), normalize(url.pathname));
       let body = await readFile(file);
       // The test page names the other site.

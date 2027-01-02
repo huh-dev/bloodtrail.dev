@@ -7,7 +7,7 @@
 import { isBreak } from './broke.ts';
 import type { Step, StepKind } from './types.ts';
 import { watch, type Watch, type Watched } from './watch.ts';
-import { PICTURE, REST } from './wire.ts';
+import { CHANGE, PICTURE, REST } from './wire.ts';
 
 /** The seconds that are recorded around a moment. */
 export interface Moments {
@@ -32,20 +32,39 @@ export interface RecorderOptions {
    * your own. The steps of a visit are sent all the same, unless the server does not keep those alone. Default `'all'`.
    */
   record?: 'all' | 'moments' | Moments;
+  /**
+   * The share of the visits that is recorded, from 0 to 1, such as `0.1` for one in ten. It is drawn once for each tab, and a visit that
+   * is being recorded goes on. Default 1.
+   */
+  share?: number;
+  /**
+   * Visits shorter than this many seconds are not sent, unless something goes wrong in them or has a name from `moment()`. A visit is as long
+   * as the visitor does something. Default 0.
+   */
+  atLeast?: number;
+  /** Notes what the page writes with `console.error`, as steps. A console can hold anything, so only ask for it if yours does not. Default false. */
+  console?: boolean;
 }
 
 /** `seen` is when the visitor last did something. What the page does by itself is not activity. */
-interface Session { id: string; seen: number; user: string; asked: boolean }
+interface Session { id: string; seen: number; user: string; asked: boolean; /** When it began, and whether something in it is worth keeping however short it is. */ began: number; matters?: boolean }
 /** `open` while a page is using it. A copied tab comes with a copy of this, and is a visit of its own. */
-interface Saved extends Session { done?: boolean; outbox?: string[]; open?: boolean; until?: number; held?: Stretch[]; mum?: boolean; steps?: Step[] }
+interface Saved extends Session { done?: boolean; outbox?: string[]; open?: boolean; until?: number; held?: Stretch[]; mum?: boolean; steps?: Step[]; luck?: number }
 /** The page and what happened on it from there, not sent yet: each event with its time, and what kind it is. `base` is the size of the picture. */
 interface Stretch { at: number; lines: [at: number, line: string, kind: number][]; base: number; size: number }
+
+/** A click on a button or a link that nothing has come of yet. */
+interface Hope { el: Element; name: string; at: number; click: Event; /** The form it sent. */ sent?: Event; /** It asked the server for something. */ asks?: boolean; /** The page changes by itself, so a change says nothing about this click. */ restless: boolean }
 
 const STORE = 'bloodtrail', IDLE = 30 * 60e3, EVERY = 4000, BEACON = 60000, HEAVY = 3e6;
 /** Until when events are sent if all of a visit is recorded, and how much may wait in the tab's storage for the next page. */
 const ALWAYS = 9e15, CARRY = 1e6;
 // rrweb's numbers for the start of a picture, and the kinds of events that only matter when they happen.
 const START = 4, PRESS = 1, MOVE = 2;
+// What counts as long, in milliseconds: until a click is answered, a request, and the page. After GIVE_UP a click is in vain, or when they go on to something else after TIRED.
+const SLOW_CLICK = 2000, SLOW_REQUEST = 3000, SLOW_PAGE = 4000, GIVE_UP = 7000, TIRED = 2000;
+/** What should do something when it is clicked. What is chosen already, or opens something the page does not change for, need not. */
+const ANSWERS = ':is(a[href],button,[role=button],[role=link],input:is([type=button],[type=submit],[type=image])):not([aria-disabled=true],[aria-current]:not([aria-current=false]),[aria-selected=true],[aria-pressed=true],[aria-checked=true],[popovertarget],[commandfor])';
 const PRIVATE = '[data-trail-mask],[data-trail-block]';
 // Where three quick clicks select the text, or count up a number.
 const TEXTS = 'textarea,input:not([type=button],[type=submit],[type=reset],[type=image],[type=checkbox],[type=radio])';
@@ -69,12 +88,21 @@ let lead: { before: number; after: number } | null = null;
 let until = ALWAYS, held: Stretch[] = [], ending: ReturnType<typeof setTimeout> | undefined, renewing = false;
 // The server does not keep a visit that is only steps, so they wait here too, until there is a moment.
 let mum = false;
+/** The part of the visits that is recorded, and the number this tab drew. */
+let share = 1, luck = 1;
+/** How long a visit must be, in milliseconds. */
+let least = 0;
+let hope: Hope | null = null, hoping: ReturnType<typeof setTimeout> | undefined;
+/** When the page last changed, and when a page was last opened. */
+let stirred = 0, opened = 0;
+/** What is being filled in and was not sent: the field they were last in. `pressed` is when a button in it was. */
+let form: { el: HTMLFormElement; field: Element; name: string; at: number; pressed: number } | null = null;
 /** How often each error has been a moment on this page. */
 const known = new Map<string, number>();
 
 const hex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 const load = (): Saved | null => { try { return JSON.parse(sessionStorage.getItem(STORE)!) as Saved | null; } catch { return null; } };
-const save = (more?: Partial<Saved>) => { try { sessionStorage.setItem(STORE, JSON.stringify({ ...visit, open: !closed, until, ...more })); return true; } catch { return false; /* full or blocked: the visit just ends with this page */ } };
+const save = (more?: Partial<Saved>) => { try { sessionStorage.setItem(STORE, JSON.stringify({ ...visit, luck, open: !closed, until, ...more })); return true; } catch { return false; /* full or blocked: the visit just ends with this page */ } };
 
 // Addresses often carry tokens and emails after ? and #.
 const bare = (url: string) => { try { const u = new URL(url, document.baseURI); return u.origin === location.origin ? u.pathname : u.origin + u.pathname; } catch { return ''; } };
@@ -118,6 +146,7 @@ function step(kind: StepKind, text: string, more?: Pick<Step, 'status' | 'took' 
   if (!visit || done || idle()) return;
   const one = { at: Date.now(), kind, text: text.slice(0, kind === 'report' ? 500 : 300), ...more }, bad = isBreak(one);
   steps.push(one);
+  if (bad || kind === 'rage' || kind === 'report' || kind === 'moment') visit.matters = true;
   if (bad) {
     // A page that keeps breaking would be recorded all the time.
     const same = text.replace(/\d+/g, '#'), times = known.get(same) ?? 0;
@@ -242,6 +271,12 @@ function broke() {
 
 // Sending
 
+/** Too short to be worth anything so far, so it waits here. Not when that is a lot: then it is no longer nothing. */
+const early = (v: Partial<Session>) => !v.matters && v.seen! - v.began! < least && size + outbox.reduce((n, b) => n + b.length, 0) < HEAVY;
+
+/** Lets go of all that was not sent. */
+const drop = () => { steps = []; events = []; outbox = []; size = 0; };
+
 function pack() {
   if (!visit || mum || (!steps.length && !events.length)) return;
   const head = { visit: visit.id, key: page + '-' + ++batches, user: visit.user, browser: browser(), width: innerWidth, steps, ...(lead && { partial: true }) };
@@ -278,7 +313,7 @@ async function squeeze(body: string): Promise<string | ArrayBuffer> {
 }
 
 async function flush() {
-  if (done || !visit) return;
+  if (done || !visit || early(visit)) return;
   pack();
   if (sending) return;
   sending = true;
@@ -320,6 +355,7 @@ function leave() {
   // The storage is the app's too, and can be full. Then only the lead-up is lost.
   const waiting = { outbox, mum, ...(mum && { steps }) };
   if (!save({ ...waiting, held: held.slice(from) })) save(waiting);
+  if (early(visit)) return;
   // Not compressed: there is no time to wait for it.
   room = BEACON - flying;
   for (const [i, body] of outbox.entries()) {
@@ -343,7 +379,8 @@ function halt() {
   watching?.stop(); watching = undefined;
   clearInterval(timer);
   begun();
-  steps = []; events = []; outbox = []; size = 0;
+  drop();
+  form = null; answered();
 }
 
 // Recording
@@ -440,8 +477,12 @@ function begun(from?: Saved | null) {
   else if (Array.isArray(from.held)) held = from.held;
 }
 
-function tune(record: RecorderOptions['record']) {
+function tune({ record, share: part, atLeast, console: logs }: RecorderOptions) {
   const seconds = (n: unknown, or: number) => Math.min(typeof n === 'number' && n >= 0 ? n : or, 3600) * 1000;
+  share = typeof part === 'number' && part >= 0 ? part : 1;
+  least = seconds(atLeast, 0);
+  logging = !!logs;
+  if (logging) listenIn();
   const was = lead, { before, after }: Moments = typeof record === 'object' && record || {};
   lead = record && record !== 'all' ? { before: seconds(before, 30), after: seconds(after, 10) } : null;
   if (!visit || done || !was === !lead) return;
@@ -456,18 +497,22 @@ function record() {
   if (!visit || done) return;
   watching = watch(event => {
     // Nobody is there: nothing is kept until they are back, and then there is a new picture.
-    if (!done && visit && !idle()) keep(event);
+    if (done || !visit || idle()) return;
+    noticed(event);
+    keep(event);
   }, () => {
     if (done || !visit) return;
     if (idle()) renew(); else visit.seen = Date.now();
   });
 }
 
-const fresh = (user = ''): Session => { failed = 0; stacks.clear(); return { id: hex(16), seen: Date.now(), user, asked: false }; };
+const fresh = (user = ''): Session => { const now = Date.now(); failed = 0; stacks.clear(); slow.clear(); logged.clear(); return { id: hex(16), seen: now, began: now, user, asked: false }; };
 
 // Half an hour in which the visitor did nothing, or someone else signing in, is a new visit with a fresh picture of the page.
 function renew(user = visit?.user) {
-  pack(); void flush();
+  // Too short to be kept.
+  if (visit && early(visit)) drop(); else { pack(); void flush(); }
+  form = null; answered();
   hush();
   const mine = visit = fresh(user);
   begun();
@@ -475,18 +520,67 @@ function renew(user = visit?.user) {
   queueMicrotask(() => { if (visit === mine) { step('page', bare(location.href)); record(); } });
 }
 
+// Clicks nothing comes of
+
+/** Something came of the last click. `slowly` is whether it may be told how long that took: only if the page changed, and not by itself. */
+function answered(slowly = false) {
+  const was = hope;
+  hope = null;
+  clearTimeout(hoping);
+  if (was && slowly && !was.restless && Date.now() - was.at >= SLOW_CLICK) step('slow', was.name, { took: Date.now() - was.at });
+}
+/** Nothing has. Not told of what the browser is still fetching, or of what may have been drawn where the recorder cannot see it. */
+function inVain() {
+  const was = hope;
+  if (!was) return;
+  const { el, click, sent, asks, at } = was;
+  // The server is slow, which is another thing.
+  if (asks && waiting && !document.hidden) { clearTimeout(hoping); hoping = setTimeout(inVain, 1000); return; }
+  answered();
+  const away = sent ? !sent.defaultPrevented : !click.defaultPrevented && el.matches('a:not([href="#"],[href^="javascript:" i])');
+  if (!away && !document.hidden && !document.querySelector('canvas')) step('dead', was.name, { took: Date.now() - at });
+}
+/** What the recorder saw of the page, which costs nothing more to look at. */
+function noticed({ type, timestamp, data }: Watched) {
+  if (type === CHANGE) {
+    stirred = timestamp;
+    answered(true);
+    // Taken off the page with what was filled in, and never sent.
+    if (form && !form.el.isConnected) gaveUp();
+  } else if (hope && type === 3 && [3, 5].includes((data as { source: number }).source)) answered();
+}
+function gaveUp() {
+  const was = form;
+  form = null;
+  if (was) step('left', was.name, { took: Date.now() - was.at });
+}
+
+/** A link to where they are already. */
+const here = (el: Element) => { const to = (el as HTMLAnchorElement).href; return typeof to === 'string' && el.getAttribute('href') !== '#' && to.split('#')[0] === location.href.split('#')[0]; };
+
 const recent: { el: Element; t: number }[] = [];
 function onClick(e: MouseEvent) {
   const path = e.composedPath();
   if (!visit || done || path.some(n => n instanceof Element && n.localName === 'bloodtrail-ask')) return;
   const from = path[0], at = from instanceof Element ? from : e.target;
   if (!(at instanceof Element)) return;
-  acted = Date.now();
+  const before = acted, now = acted = Date.now();
   const el = at.closest('a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[onclick]') || at;
   // Inside a component of its own, the element that hides it can be further out.
   const hidden = path.some(n => n instanceof Element && n.matches(PRIVATE));
   const name = hidden ? 'something hidden' : el === document.documentElement || el === document.body ? 'the page' : label(el);
+  if (hope && hope.el !== el) {
+    // They waited for it, and went on.
+    if (now - hope.at >= TIRED && !hope.asks) inVain(); else hope.restless = true;
+  }
   step('click', name);
+  if (form && (el as HTMLButtonElement).form === form.el && el.matches('button,[type=submit],[type=button],[type=image]')) form.pressed = now;
+  if (e.isTrusted && hope?.el !== el && el.matches(ANSWERS) && !here(el)) {
+    answered();
+    // What changed a while after the last thing they did was the page's own doing.
+    hope = { el, name, at: now, click: e, restless: now - stirred < GIVE_UP && stirred - before > 1500 };
+    hoping = setTimeout(inVain, GIVE_UP);
+  }
   if (el.matches(TEXTS) || (el as HTMLElement).isContentEditable) return;
   recent.push({ el, t: e.timeStamp });
   if (recent.length > 3) recent.shift();
@@ -506,27 +600,79 @@ function stackOf(error: unknown, text: string) {
   return { stack: stacks.size > 100 ? '' : stack };
 }
 
+/** The slow requests that were told of on this page. */
+const slow = new Set<string>();
 let failed = 0, waiting = 0, left = 0;
 const leaving = () => { left = Date.now() + 10000; };
 /** Follows one request. What comes back is told how it ended: with a status, 0 for no answer, or nothing if it was called off. */
 function follow(method: string, address: unknown) {
   const from = Date.now();
+  let to: string | undefined;
+  const where = () => to ??= bare(address as string), ours = () => where().startsWith(bare(endpoint) + '/');
+  // The visitor waits for it if it comes of what they just did, or of a page that just opened. Others, such as one that is always open, are the page's own.
+  const wanted = from - Math.max(acted, opened) < 1000;
+  if (hope && from - hope.at < 1000 && !ours()) hope.asks = true;
+  // Many forms are sent like this, and not as a form.
+  if (form && !/^(get|head)$/i.test(method) && (where()[0] === '/' || from - form.pressed < 5000) && !ours()) form = null;
   // Only while there is a request: some browsers do not keep a page to go back to when it listens for this.
   if (!waiting++) addEventListener('beforeunload', leaving);
   return (status?: number) => {
     if (!--waiting) removeEventListener('beforeunload', leaving);
     // A browser gives up what is under way when the visitor goes to another page.
-    if (status === undefined || (status ? status < 400 : closed || Date.now() < left)) return;
-    const to = bare(address as string);
+    const took = Date.now() - from, good = !!status && status < 400;
+    if (status === undefined || (good ? took < SLOW_REQUEST || !wanted : !status && (closed || Date.now() < left))) return;
     // Only what begins as a path or as http. A page that keeps asking a server that is down does not have to tell every time.
-    if (!/^[/h]/.test(to) || to.startsWith(bare(endpoint) + '/') || ++failed > 100) return;
-    if (step('request', scrub(method + ' ' + to.replace(/[^/]+(@|%40)[^/]+/g, '[email]')), { status: status || (navigator.onLine ? 0 : -1), took: Date.now() - from })) broke();
+    if (!/^[/h]/.test(where()) || ours()) return;
+    const text = scrub(method + ' ' + where().replace(/[^/]+(@|%40)[^/]+/g, '[email]'));
+    // A slow one once a page, or it would be told all day.
+    if (good ? slow.has(text) || slow.size > 50 : ++failed > 100) return;
+    if (good) slow.add(text);
+    if (step('request', text, { status: status || (navigator.onLine ? 0 : -1), took })) broke();
   };
 }
 
 function fault(message: unknown, error: unknown, where = '') {
   const text = short(noQueries(tidy(message)), 240) + where;
   step('error', text, stackOf(error, text));
+}
+
+/** What was told of the console on this page, and whether it may be. */
+const logged = new Set<string>();
+let logging = false, listening = false;
+/** Notes what is written with `console.error`. Only its words: an object can have anything in it. */
+function listenIn() {
+  if (listening) return;
+  listening = true;
+  const write = console.error, word = (a: unknown) => a instanceof Error || (typeof a !== 'object' && typeof a !== 'function') || !a ? String(a) : 'an object';
+  console.error = function (this: unknown, ...args: unknown[]) {
+    write.apply(this, args);
+    if (logging && visit && !done && logged.size < 50) try {
+      const rest = [...args], first = typeof rest[0] === 'string' ? (rest.shift() as string).replace(/%[sdifoOc]/g, sign => rest.length ? sign === '%c' ? (rest.shift(), '') : word(rest.shift()) : sign) : '';
+      // Cut first, so a long one costs no more than a short one.
+      const text = short(scrub([first, ...rest.map(word)].join(' ').slice(0, 2000)), 240);
+      if (!text || logged.has(text)) return;
+      logged.add(text);
+      step('console', text, stackOf(args.find(a => a instanceof Error), text));
+    } catch { /* one that cannot be put in words */ }
+  };
+}
+
+/** Tells how long the page took to show, if that was long: when the largest thing on it was drawn. */
+function showing() {
+  const types = globalThis.PerformanceObserver?.supportedEntryTypes ?? [], type = ['largest-contentful-paint', 'paint'].find(t => types.includes(t));
+  // Nothing is drawn in a tab that is not looked at.
+  let hidden = document.hidden || performance.getEntriesByType('visibility-state').some(e => e.name === 'hidden'), shown = 0;
+  if (!type || hidden) return;
+  const see = new PerformanceObserver(list => { for (const e of list.getEntries()) shown = e.startTime; });
+  see.observe({ type, buffered: true });
+  document.addEventListener('visibilitychange', () => { hidden = true; }, { once: true });
+  // What is drawn after the page has loaded is its own doing.
+  const loaded = () => setTimeout(() => {
+    see.disconnect();
+    const load = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming & { activationStart?: number } | undefined, took = Math.round(shown - (load?.activationStart ?? 0));
+    if (load && !hidden && took >= SLOW_PAGE) step('slow', bare(load.name), { took });
+  }, 1000);
+  if (document.readyState === 'complete') loaded(); else addEventListener('load', loaded, { once: true });
 }
 
 /** Listens to the page's requests. They go out and come back as they would without this. */
@@ -555,11 +701,24 @@ function requests() {
   };
 }
 
+/** Keeps the form that is being filled in, from the first field something is written in. A search is not a form to them. */
+function typed(e: Event) {
+  const el = e.target;
+  if (form && el === form.field) { form.at = Date.now(); return; }
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || !el.form) return;
+  // What the browser fills in by itself does not say how it was typed.
+  if (form?.el !== el.form && (!(e as InputEvent).inputType || !el.matches(TEXTS) || el.matches('[type=search],[type=range],[type=file],[role=search] *,search *'))) return;
+  // Its name is read while it is on the page, where it can be marked as private.
+  form = { el: el.form, field: el, name: label(el), at: Date.now(), pressed: form?.el === el.form ? form.pressed : 0 };
+}
+
 let path = '';
 function moved() {
   const now = bare(location.href);
   if (now === path) return;
   path = now;
+  opened = Date.now(); slow.clear();
+  answered(true);
   step('page', path);
 }
 
@@ -568,6 +727,18 @@ function install() {
   if (installed) return;
   installed = true;
   requests();
+  showing();
+  // Script that clicks a link to fetch a file, or a field to pick one. The browser answers, and the page does not change.
+  const press = HTMLElement.prototype.click;
+  HTMLElement.prototype.click = function () { answered(); press.call(this); };
+  // The browser's own boxes are an answer too.
+  for (const name of ['alert', 'confirm', 'prompt'] as const) {
+    const was = window[name] as (...args: unknown[]) => unknown;
+    (window as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => { answered(); return was.apply(window, args); };
+  }
+  // Other answers the page itself shows nothing of: another window, a sound, a field that is not right, a popover. Later on, it is the visitor who goes to another field.
+  for (const name of ['focusin', 'invalid', 'toggle', 'play', 'pause', 'fullscreenchange', 'beforeprint']) addEventListener(name, e => { if (hope && (e.type !== 'focusin' || Date.now() - hope.at < TIRED)) answered(); }, true);
+  addEventListener('blur', e => { if (e.target === window) answered(); });
   for (const name of ['pushState', 'replaceState'] as const) {
     const was = history[name];
     history[name] = function (this: History, ...args: Parameters<History['pushState']>) { was.apply(this, args); moved(); };
@@ -575,7 +746,8 @@ function install() {
   addEventListener('popstate', moved);
   addEventListener('click', onClick, true);
   addEventListener('change', e => { if (e.target instanceof Element && e.target.matches('input,select,textarea')) step('fill', label(e.target)); }, true);
-  addEventListener('submit', e => { if (e.target instanceof Element) { acted = Date.now(); step('submit', e.target.closest(PRIVATE) ? 'something hidden' : e.target.getAttribute('aria-label') || 'the form'); } }, true);
+  addEventListener('input', typed, true);
+  addEventListener('submit', e => { if (e.target instanceof Element) { acted = Date.now(); if (hope) hope.sent = e; if (form?.el === e.target) form = null; step('submit', e.target.closest(PRIVATE) ? 'something hidden' : e.target.getAttribute('aria-label') || 'the form'); } }, true);
   addEventListener('error', e => {
     if (!e.message) return;
     const where = e.filename ? ' (' + bare(e.filename).split('/').pop() + ':' + e.lineno + ')' : '';
@@ -589,7 +761,7 @@ function install() {
     fault(reason instanceof Error ? reason : reason?.message ?? reason, reason);
     if (reason?.name !== 'AbortError') broke();
   });
-  addEventListener('pagehide', () => { closed = true; leave(); });
+  addEventListener('pagehide', () => { closed = true; answered(); gaveUp(); leave(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
   // Back from the browser's page cache: carry on.
   addEventListener('pageshow', e => { closed = false; if (e.persisted && visit && !done) { const last = load(); begun(last?.id === visit.id ? last : null); save(); step('page', path); record(); } });
@@ -603,7 +775,7 @@ export function start(options: RecorderOptions = {}): void {
   if (typeof window === 'undefined') return;
   endpoint = new URL(options.endpoint ?? '/api/bloodtrail', location.href).href.replace(/\/+$/, '');
   asks = options.ask !== false;
-  tune(options.record);
+  tune(options);
   if (visit) { identify(options.user); return; }
   if ((navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
   const old = load(), recentVisit = old && Date.now() - old.seen < IDLE ? old : null;
@@ -611,13 +783,22 @@ export function start(options: RecorderOptions = {}): void {
   if (recentVisit?.done) return;
   const user = options.user === undefined ? undefined : nameOf(options.user);
   const same = recentVisit && !recentVisit.open && /^[0-9a-f]{32}$/.test(recentVisit.id) && (user === undefined || !recentVisit.user || recentVisit.user === user) ? recentVisit : null;
+  luck = old?.luck ?? Math.random();
+  if (!same && luck >= share) {
+    // Kept, or every page would draw again and nobody would stay out for long.
+    try { sessionStorage.setItem(STORE, JSON.stringify({ luck })); } catch { /* then it does */ }
+    return;
+  }
   page = hex(4); batches = 0; done = false;
-  visit = same ? { id: same.id, seen: Date.now(), user: user ?? same.user ?? '', asked: !!same.asked } : fresh(user ?? recentVisit?.user);
-  outbox = Array.isArray(old?.outbox) ? old.outbox : [];
+  visit = same ? { id: same.id, seen: Date.now(), user: user ?? same.user ?? '', asked: !!same.asked, began: same.began, matters: same.matters } : fresh(user ?? recentVisit?.user);
+  // The visit before this one can have been too short.
+  outbox = [];
+  if (Array.isArray(old?.outbox) && (same || !early(old))) outbox = old.outbox;
   begun(same);
   save();
   install();
   path = bare(location.href);
+  opened = Date.now();
   step('page', path);
   timer = setInterval(flush, EVERY);
   begin();

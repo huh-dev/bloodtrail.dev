@@ -9,5 +9,8 @@ type What = Pick<Step, 'kind' | 'text' | 'status'>;
  */
 export const isBreak = ({ kind, text, status = 1 }: What) => kind === 'error' || (kind === 'request' && (status >= 500 || (status === 0 && / \//.test(text))));
 
-/** A request that failed, in words. */
-export const requestWords = ({ text, status = 0 }: What) => text + (status > 0 ? ' answered ' + status : status ? ' failed, they were offline' : ' got no answer');
+/** A request that went well and took long. */
+export const isSlow = ({ kind, status = 0 }: What) => kind === 'request' && status > 0 && status < 400;
+
+/** A request that failed or was slow, in words. */
+export const requestWords = ({ text, status = 0 }: What) => text + (status > 0 && status < 400 ? ' was slow' : status > 0 ? ' answered ' + status : status ? ' failed, they were offline' : ' got no answer');

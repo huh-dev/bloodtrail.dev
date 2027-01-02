@@ -79,3 +79,9 @@ test('an issue has the problem in a block of code, without what the visitor wrot
   const long = open(steps(...Array.from({ length: 30 }, (_, i): [number, 'click', string] => [i * 10, 'click', i + ' ' + '\u{1f9db}'.repeat(140)]), [400, 'error', '\u5b57'.repeat(240)]));
   assert.ok(long.url.length <= 7500 && /\(the rest did not fit\)\n```$/.test(long.body));
 });
+
+test('what was slow and what the console said are told as what they are', () => {
+  const [text, inside] = about(steps(...START, failed, [210, 'console', 'Pay failed', { stack: '', frames: [] }], [5000, 'request', 'GET /api/me', { status: 200, took: 4700 }]));
+  assert.match(text, /answered 500 after 90 ms\nin the console: Pay failed\nGET \/api\/me was slow, answered after 4\.7 s/);
+  assert.match(inside, /the request, what the console said and the browser/);
+});

@@ -1,5 +1,5 @@
 // What "copy for your agent" copies: a problem written down so that a coding agent can find and fix it.
-import { isBreak } from '../broke.ts';
+import { isBreak, isSlow } from '../broke.ts';
 import type { Visit } from '../types.ts';
 import { packageOf, plainError, stampOf, tookWords, type Act, type Cause } from './acts.ts';
 
@@ -10,11 +10,11 @@ const STEPS = 20, CAUSES = 5;
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 const quoted = (text: string) => '"' + flat(text).replaceAll('"', "'") + '"';
 
-const DID = { page: 'opened', click: 'clicked', rage: 'clicked', fill: 'filled in', submit: 'sent', report: 'wrote', moment: 'came to', error: '' };
+const DID = { page: 'opened', click: 'clicked', rage: 'clicked', fill: 'filled in', submit: 'sent', report: 'wrote', moment: 'came to', error: '', console: '' };
 
 function did(a: Act) {
   const n = a.tries.length;
-  return (a.kind === 'error' ? 'something broke' : DID[a.kind] + ' ' + (a.kind === 'page' ? flat(a.text) : quoted(a.text))) + (n > 1 && a.kind !== 'fill' ? ` ${n} times` : '');
+  return (a.kind === 'error' ? 'something broke' : a.kind === 'console' ? 'the page wrote an error in the console' : DID[a.kind] + ' ' + (a.kind === 'page' ? flat(a.text) : quoted(a.text))) + (n > 1 && a.kind !== 'fill' ? ` ${n} times` : '');
 }
 
 /** The way there, with the fields filled in one after the other as one step. */
@@ -31,8 +31,8 @@ function way(acts: Act[]) {
 }
 
 function why(c: Cause) {
-  if (c.step.kind === 'request') return [flat(c.text) + ' ' + tookWords(c.step.took)];
-  const lines = [flat(plainError(c)) || 'an error without a message'], theirs = new Map<string, number>();
+  if (c.step.kind === 'request') return [flat(c.text) + (isSlow(c.step) ? ', answered ' : ' ') + tookWords(c.step.took)];
+  const lines = [(c.step.kind === 'console' ? 'in the console: ' : '') + flat(plainError(c)) || 'an error without a message'], theirs = new Map<string, number>();
   const own = c.frames.some(f => !packageOf(f));
   let shown = false;
   for (const f of c.frames) {
@@ -104,7 +104,7 @@ export function issueOf(repo: string, acts: Act[], a: Act, visit: Visit) {
 /** What is in it, for someone who wants to know before they paste it somewhere. */
 export function insideOf(acts: Act[], a: Act, issue = false) {
   const has = (kind: string) => a.causes.some(c => c.step.kind === kind), code = a.causes.some(c => c.frames.length);
-  const parts = ['what they did', ...has('request') ? ['the request'] : [], ...has('error') ? ['the error' + (code ? ' and the code it points to' : '')] : [], 'the browser', ...acts.some(o => o.kind === 'report') ? ['what they wrote'] : []];
+  const parts = ['what they did', ...has('request') ? ['the request'] : [], ...has('error') ? ['the error' + (code ? ' and the code it points to' : '')] : [], ...has('console') ? ['what the console said'] : [], 'the browser', ...acts.some(o => o.kind === 'report') ? ['what they wrote'] : []];
   return parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) + '. never what they typed, or who they are.'
     + (issue && acts.some(o => o.kind === 'report') ? ' what they wrote is not in the issue.' : '');
 }
