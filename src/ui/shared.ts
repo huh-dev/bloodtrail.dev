@@ -1,3 +1,4 @@
+import { quiet } from './keys.ts';
 import type { Visit } from '../types.ts';
 import { useFonts } from './fonts.ts';
 import { INK } from './icons.ts';
@@ -16,6 +17,7 @@ export function open(host: HTMLElement, styles: string[], html: string, theme: T
   const paint = () => { box.dataset.theme = theme === 'auto' ? (light.matches ? 'light' : 'dark') : theme; };
   light.addEventListener('change', paint, { signal });
   paint();
+  quiet(root, signal);
   host.replaceChildren(box);
   useFonts(box);
   return {
