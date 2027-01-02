@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Visit } from '../src/types.ts';
-import { bareOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, percent, sieve, troubleOf } from '../src/ui/sums.ts';
+import { bareOf, bunchesOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, percent, sieve, troubleOf } from '../src/ui/sums.ts';
 import { isWhere, keyOf, messageOf, problemsOf, sameOf } from '../src/problems.ts';
 
 const NOW = new Date(2026, 11, 29, 15).getTime(), HOUR = 3600000;
@@ -130,6 +130,29 @@ test('the numbers of a filter are what picking it would leave', () => {
   // What was picked stays when no visit has it any more.
   assert.equal(of({ ...sieve(), browser: ['Opera'] }).browser, 'Safari 2, Chrome 1, Opera 0');
   assert.deepEqual(choicesOf([], [], sieve(), NOW), []);
+});
+
+test('by problem a visit is in each of its problems, and those that went fine are in one group at the end', () => {
+  const two = visit({ errors: 1, error: 'a', after: 'Pay', more: [{ kind: 'rage', text: 'Logo', after: '' }] }), fine = visit();
+  const told = bunchesOf([fine, two, visit({ errors: 1, error: 'Uncaught Error: a', after: 'Pay' }), visit({ errors: 1, error: 'c' }), visit({ reports: 1, report: 'hm' })], 'problem', NOW).map(b => [b.name, b.visits.length]);
+  assert.deepEqual(told[0], ['broke after \u201cPay\u201d', 2]);
+  assert.deepEqual(told.slice(1, -1).sort(), [['broke: c', 1], ['kept clicking \u201cLogo\u201d', 1], ['wrote', 1]]);
+  assert.deepEqual(told.at(-1), ['went fine', 1]);
+  // Two errors behind one button would have the same name.
+  assert.deepEqual(bunchesOf([visit({ errors: 1, error: 'x', after: 'Pay' }), visit({ errors: 1, error: 'y', after: 'Pay' })], 'problem', NOW).map(b => b.name).sort(), ['x', 'y']);
+  assert.deepEqual(bunchesOf([], 'problem', NOW), []);
+});
+
+test('by anything else every visit is in one group, and what is not known comes last', () => {
+  const bad = { errors: 1, error: 'a' };
+  const some = [visit({ last: NOW + 9 * HOUR, browser: '' }), visit({ user: 'ann', width: 390 }), visit({ user: 'ann', last: NOW - 16 * HOUR, browser: 'Safari on iOS', width: 760 }), visit({ user: 'bo', ...bad, last: NOW - 48 * HOUR, width: 0 }), visit({ last: NOW - 48 * HOUR, browser: 'Chrome on Windows' }), visit({ last: NOW - 48 * HOUR })];
+  const by = (way: Parameters<typeof bunchesOf>[1]) => bunchesOf(some, way, NOW).map(b => [b.name, b.visits.length]);
+  // Who had trouble comes before who came more often.
+  assert.deepEqual(by('visitor'), [['bo', 1], ['ann', 2], ['not signed in', 3]]);
+  // The server's clock can be ahead: that is still today.
+  assert.deepEqual(by('day'), [['today', 2], ['yesterday', 1], ['sunday 27 dec', 3]]);
+  assert.deepEqual(by('browser'), [['Chrome', 4], ['Safari', 1], ['another browser', 1]]);
+  assert.deepEqual(by('device'), [['desktops', 3], ['phones', 2], ['unknown size', 1]]);
 });
 
 test('what went wrong close together is one knot with a number, and knots never overlap', () => {

@@ -6,13 +6,13 @@ export const BASE = `:host { display: flex; flex-direction: column; box-sizing: 
   --text: var(--bloodtrail-font, "Bloodtrail Text", ui-monospace, Menlo, Consolas, monospace);
   --head: var(--bloodtrail-font, "Bloodtrail Head", "Bloodtrail Text", ui-monospace, Menlo, Consolas, monospace);
   --ground: #0a0a0a; --box: #131211; --lift: #1d1b1a; --line-lit: #505050; --bar: #2b2927; --dot: #777;
-  --red: var(--bloodtrail-accent, #dc1f3a); --red-text: #f4475f; --stamp: #e8324c; --tan: #d9c594; --tan-text: #d9c594; --on: #0a0a0a;
+  --red: var(--bloodtrail-accent, #dc1f3a); --red-text: #f4475f; --stamp: #e8324c; --tan: #d9c594; --tan-text: #d9c594; --ash: #8c8c8c; --on: #0a0a0a;
   --ink: #fff; --ink-1: #e6e6e6; --ink-2: #a2a2a2; --ink-3: #8c8c8c;
   --ease: cubic-bezier(.16, 1, .3, 1); }
 :host([hidden]) { display: none; }
 :host([data-theme=light]) { color-scheme: light;
   --ground: #fff; --box: #f6f4f1; --lift: #ece8e3; --line-lit: #a39d96; --bar: #e0dbd4; --dot: #8b857e;
-  --red-text: #b3122a; --tan: #d6b765; --tan-text: #745a12;
+  --red-text: #b3122a; --tan: #d6b765; --tan-text: #745a12; --ash: #a39d96;
   --ink: #141211; --ink-1: #2a2725; --ink-2: #5f5a55; --ink-3: #6b6660; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -24,6 +24,8 @@ input { caret-color: var(--red); }
 code { padding: 1px .5ch; border-radius: 2px; background: var(--lift); font: inherit; color: var(--ink); }
 ::selection { background: var(--red); color: #fff; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Clicked, and not reached with the keyboard: see \`quiet\` in \`keys.ts\`. */
+[data-clicked]:focus-visible { outline: none; }
 * { scrollbar-color: var(--line-lit) transparent; scrollbar-width: thin; }
 
 .ic { flex: none; width: 24px; height: 24px; fill: currentColor; overflow: visible; }
@@ -31,11 +33,11 @@ code { padding: 1px .5ch; border-radius: 2px; background: var(--lift); font: inh
 .bad { color: var(--red-text); }
 .warn { color: var(--tan-text); }
 .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Black capitals on ink. Red is something that broke, tan is someone who kept clicking. */
+/* Black capitals on ink. Red is something that broke, tan is someone who clicked in vain, grey is good to know. */
 .stamp { position: relative; display: inline-block; padding: 0 calc(.5ch - .04em) 0 .5ch; color: var(--on); font-weight: 700; line-height: 1.35; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; isolation: isolate; }
 .stamp::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 2px; background: var(--stamp); filter: url(#ink); }
 .stamp.rage::before { background: var(--tan); filter: url(#ink-2); }
-.stamp.wrote::before { background: var(--ink-3); filter: url(#ink-2); }
+.stamp.wrote::before { background: var(--ash); filter: url(#ink-2); }
 .link { padding: 6px 0; border: 0; background: none; color: var(--red-text); text-align: left; cursor: pointer; transition: color .15s; }
 .link:hover { color: var(--ink); }
 .btn { display: inline-flex; flex: none; border-radius: var(--round, 0); align-items: center; justify-content: center; gap: 9px; min-height: 38px; padding: 4px 14px; border: 0; background: var(--lift); cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, transform .12s var(--ease); }
@@ -161,7 +163,7 @@ export const PLAYER = `.app { padding: var(--inset, 16px); }
 /* Not wider than what shows of it on a phone. */
 .stop .text { position: static; display: grid; max-width: max(163px, 100cqi - 150px); justify-items: start; gap: 2px; height: calc(5.8em + 8px); align-content: start; overflow: hidden; }
 .words, .stop small { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.stop small { color: var(--ink-2); font-size: inherit; -webkit-line-clamp: 1; }
+.stop small { color: var(--ink-2); font-size: inherit; word-break: break-all; -webkit-line-clamp: 1; }
 .stop.has { cursor: pointer; }
 .stop.has small { text-decoration: underline; text-decoration-color: var(--line-lit); text-underline-offset: 3px; }
 .stop.has:hover small { text-decoration-color: currentColor; }
@@ -383,11 +385,39 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .btn.chip { justify-content: space-between; width: 100%; margin-top: 12px; }
 .chip .ic { width: 17px; height: 17px; }
 #alike { margin-top: 8px; }
+/* What the visits are grouped by. The choices lie over the list, as the filters do. */
+.by { position: relative; margin-top: 12px; }
+.by > .btn { justify-content: space-between; width: 100%; }
+.by .chevron { margin-right: -4px; }
+.by .btn:hover .chevron .ic { color: var(--ink); }
+.by .btn[aria-expanded=true] .chevron .ic { color: var(--ink); transform: rotate(180deg); }
+.menu { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; right: 0; padding: 6px; border-radius: var(--round); background: var(--bar); box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-1); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus { background: color-mix(in srgb, var(--bar), var(--ink) 12%); color: var(--ink); }
+.menu button:focus-visible { outline-offset: -2px; }
+.menu .ic { flex: none; width: 18px; height: 18px; visibility: hidden; }
+.menu [aria-checked=true] .ic { visibility: visible; color: var(--red-text); }
 .list { position: relative; flex: 1; min-height: 0; overflow: hidden auto; }
 .list:focus { outline: none; }
 .glide { position: absolute; top: 0; left: 0; right: 0; border-radius: var(--round); background: var(--lift); transition: transform .32s var(--ease), height .32s var(--ease); }
 .row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; width: 100%; padding: 9px 12px 10px; border: 0; border-radius: var(--round); background: none; text-align: left; color: var(--ink-1); cursor: pointer; }
 .item { position: relative; }
+/* One that went fine is a single line, until it is open. */
+.row.fine { padding-block: 6px; }
+.row.fine:not([aria-current]) .strip { display: none; }
+/* A group of visits. Its heading stays while they go by. */
+.bunched { scroll-padding-top: 46px; }
+.heading { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; align-items: center; gap: 0 10px; width: 100%; min-height: 46px; padding: 8px 8px 8px 12px; border: 0; border-radius: var(--round); background: var(--sheet); text-align: left; cursor: pointer; transition: background .15s; }
+.heading:hover { background: var(--lift); }
+.heading:hover .chevron .ic { color: var(--ink); }
+.heading:focus-visible { outline-offset: -2px; }
+.heading .n { color: var(--ink-2); }
+.heading[aria-expanded=true] .chevron .ic { color: var(--ink); transform: rotate(180deg); }
+.heading[aria-expanded=true] + .fold { margin-bottom: 14px; }
+/* It only moves when someone pressed it, not when the list is drawn again. */
+.bunch:not(.pressed) > .fold, .bunch:not(.pressed) > .fold > div { transition: none; animation: none; }
+.bunched .row[aria-current] { background: var(--lift); }
+.bunched .row[aria-current] .report { background: var(--lift); }
 /* One press, on the row itself. A finger has nothing to point with, so there it always shows. */
 .quick { position: absolute; top: 2px; right: 4px; display: grid; place-items: center; width: 36px; height: 34px; padding: 0; border: 0; border-radius: var(--round); background: none; color: var(--ink-2); opacity: 0; cursor: pointer; transition: opacity .12s, color .15s; }
 .quick:hover { color: var(--red-text); }
@@ -537,7 +567,8 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .find input { height: 44px; }
   .find .ic { top: 13px; }
   .filters { top: 52px; max-height: calc(100% - 52px); }
-  .pick { min-height: 44px; }
+  .pick, .menu button { min-height: 44px; }
+  .row.fine { padding-block: 11px; }
   .down { padding-inline: 16px; }
   .band { gap: 12px; padding: 0 16px 36px; }
   .band:first-child, .page { padding: 24px 16px 36px; }

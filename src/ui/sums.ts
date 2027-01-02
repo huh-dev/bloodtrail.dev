@@ -1,5 +1,6 @@
 // What the dashboard works out from the list of visits. No DOM here, so it can be tested as it is.
-import { keyOf, problemsOf } from '../problems.ts';
+import { keyOf, messageOf, problemsOf } from '../problems.ts';
+import { quote } from './shared.ts';
 import type { Mark, Trouble, Visit, Wrong } from '../types.ts';
 
 const DAYS = 14;
@@ -32,9 +33,11 @@ function browserOf({ browser }: Visit): [browser: string, system: string] {
   return cut < 0 ? [browser, ''] : [browser.slice(0, cut), browser.slice(cut + 4)];
 }
 
+const phone = (v: Visit) => v.width > 0 && v.width <= 760;
+
 /** What could be said of a visit: its name, and how it goes on after "all 9". Of each list at most one is told. */
 const SAYS: ((v: Visit) => [name: string, words: string][])[] = [
-  v => [...new Set([...browserOf(v), v.browser])].filter(Boolean).map((name): [string, string] => [name, 'on ' + name]).concat(v.width > 0 && v.width <= 760 ? [['phones', 'on phones']] : []),
+  v => [...new Set([...browserOf(v), v.browser])].filter(Boolean).map((name): [string, string] => [name, 'on ' + name]).concat(phone(v) ? [['phones', 'on phones']] : []),
   v => [v.user ? ['signed in', 'signed in'] : ['not signed in', 'not signed in']],
 ];
 /** With fewer visits than this, in a problem or outside it, everything they share can be chance. */
@@ -134,6 +137,42 @@ export function choicesOf(all: Visit[], found: Visit[], picked: Sieve, now = Dat
     for (const t of picked[part]) if (!names.includes(t)) names.push(t);
     return { part, options: useful || picked[part].length ? names.map(name => ({ name, n: left.get(name) ?? 0 })) : [] };
   }).filter(c => c.options.length);
+}
+
+/** What the list can be grouped by, in the order it is offered. */
+export const WAYS = { problem: 'problem', visitor: 'visitor', day: 'day', browser: 'browser', device: 'phone or desktop' } as const;
+export type Way = keyof typeof WAYS;
+/** Some of the list under one name. `wrong` is there when it is a problem. */
+export interface Bunch { key: string; name: string; wrong?: Wrong; visits: Visit[] }
+
+/** The list in groups, and in each the visits keep their order. Only by problem can a visit be in more than one. */
+export function bunchesOf(visits: Visit[], way: Way, now = Date.now()): Bunch[] {
+  if (way === 'problem') {
+    const say = ({ kind, text, after }: Wrong) => kind === 'broke' ? 'broke' + (after ? ' after ' + quote(after) : ': ' + messageOf(text)) : kind === 'rage' ? 'kept clicking ' + quote(text) : 'wrote';
+    const groups = groupsOf(visits), names = groups.map(g => say(g.wrong)), fine = visits.filter(v => !troubleOf(v));
+    // Two errors behind one button are told apart by what they say.
+    const bunches = groups.map(({ key, wrong, visits }, i): Bunch => ({ key, wrong, visits, name: names.indexOf(names[i]!) === names.lastIndexOf(names[i]!) ? names[i]! : messageOf(wrong.text) || names[i]! }));
+    return fine.length ? [...bunches, { key: 'fine', name: 'went fine', visits: fine }] : bunches;
+  }
+  const midnight = (at: number, back = 0) => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime(); };
+  const of = (v: Visit): [key: string, name: string] => {
+    if (way === 'visitor') return [v.user, v.user || 'not signed in'];
+    if (way === 'browser') { const [name] = browserOf(v); return [name, name || 'another browser']; }
+    if (way === 'device') return v.width > 0 ? phone(v) ? ['phone', 'phones'] : ['desktop', 'desktops'] : ['', 'unknown size'];
+    // The server's clock can be a little ahead of this one.
+    const day = midnight(Math.min(v.last, now));
+    return [String(day), day === midnight(now) ? 'today' : day === midnight(now, 1) ? 'yesterday' : new Date(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }).toLowerCase().replace(',', '')];
+  };
+  const bunches = new Map<string, Bunch>();
+  for (const v of visits) {
+    const [key, name] = of(v), bunch = bunches.get(key) ?? { key, name, visits: [] };
+    bunch.visits.push(v);
+    bunches.set(key, bunch);
+  }
+  if (way === 'day') return [...bunches.values()].sort((a, b) => Number(b.key) - Number(a.key));
+  // Those nothing is known of come last, and the visitors with the most trouble first.
+  const bad = (b: Bunch) => way === 'visitor' ? b.visits.filter(troubleOf).length : 0;
+  return [...bunches.values()].sort((a, b) => Number(!a.key) - Number(!b.key) || bad(b) - bad(a) || b.visits.length - a.visits.length);
 }
 
 export interface Knot { kind: 'error' | 'rage' | 'report' | 'moment'; n: number; at: number; width: number }
