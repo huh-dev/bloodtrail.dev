@@ -29,6 +29,18 @@ export interface Frame {
 /** A page or a sign of trouble, for the small timeline in the list of visits. */
 export interface Mark { at: number; kind: StepKind }
 
+/** Something broke, the visitor kept clicking something in vain, or they wrote about a problem and nothing else shows it. */
+export type Trouble = 'broke' | 'rage' | 'wrote';
+
+/** Something that went wrong in a visit. */
+export interface Wrong {
+  kind: Trouble;
+  /** The error, what was clicked, or what the visitor wrote. */
+  text: string;
+  /** What was clicked just before it broke, or empty. */
+  after: string;
+}
+
 /** What the list shows about a visit. */
 export interface Visit {
   id: string;

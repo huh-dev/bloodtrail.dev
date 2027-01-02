@@ -323,7 +323,7 @@ await fetch('/api/tickets', {
 <h2 id="player">Player and dashboard</h2>
 <p class="intro">The dashboard lists every visit and what went wrong. The player plays one visit, on any page. Use either or both.</p>
 <h3 id="dashboard">The dashboard</h3>
-<figure class="shot"><a href="overview.webp"><img src="overview.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The overview: 26 of 78 visits hit a problem. A chart shows the last 14 days, and below it are the problems, with “broke after clicking Pay now” first."></a><figcaption>The overview, with made-up visits to the demo shop.</figcaption></figure>
+<figure class="shot"><a href="overview.webp"><img src="overview.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The overview: 66% of visits went fine in the last 7 days. A chart shows the last 14 days, and below it are the problems, with “POST /api/pay answered 500” first."></a><figcaption>The overview, with made-up visits to the demo shop.</figcaption></figure>
 <figure class="code"><figcaption>With React</figcaption><pre tabindex="0"><code>import { ReplayDashboard } from 'bloodtrail/react';
 
 &lt;ReplayDashboard style={{ height: '100dvh' }} /&gt;</code></pre></figure>
@@ -332,11 +332,14 @@ await fetch('/api/tickets', {
 const dashboard = mountDashboard(document.querySelector('#visits'));</code></pre></figure>
 <p>It fills its height, at least 480px. Its pages:</p>
 <ul>
-<li><strong>Overview</strong>: the problems of the last 14 days, or fewer if <a href="#options"><code>keepDays</code> or <code>maxVisits</code></a> leaves less. Click a day or a problem to see its visits.</li>
+<li><strong>Overview</strong>: the problems of the last 14 days, or fewer if <a href="#options"><code>keepDays</code> or <code>maxVisits</code></a> leaves less, and how many visits went fine in the last 7 days and the 7 before. Click a day to see its visits, or a problem to see what its visits have in common.</li>
 <li><strong>Replays</strong>: every visit, with search and filters: what happened, when, and the browser and system. Below the replay is what the visitor did: drag along the line, or click a stop.</li>
 <li><strong>Settings</strong>: light or dark, the blood and the shortcuts, for each viewer, and how near you are to <a href="#options"><code>keepDays</code> and <code>maxVisits</code></a>. And for everyone: after how many days visits are deleted, and whether those with <a href="#record-only-the-moments">only steps</a> are saved.</li>
 </ul>
 <figure class="shot"><a href="replays.webp"><img src="replays.webp" width="2320" height="1480" loading="lazy" decoding="async" alt="The replays: a list of visits beside the replay of a checkout. What was typed shows as stars, and the row below says that Pay now was clicked 5 times and broke every time."></a><figcaption>A replay, at the moment the checkout broke. What was typed is only stars.</figcaption></figure>
+<h4 id="what-is-one-problem">What is one problem</h4>
+<p>The same error after the same click. Two errors behind one button are two problems. The common errors, which every browser words in its own way, are still one.</p>
+<p>A problem says what its visits have in common, such as “all 9 on iOS”, only if there are at least three of them and the other visits mostly do not have it.</p>
 <h4 id="the-trash">The trash</h4>
 <p>Press the bin on a visit, or <code>delete</code> for the open one. In the trash you can watch, restore or delete it for good. It still counts for <code>keepDays</code> and <code>maxVisits</code>.</p>
 <table>

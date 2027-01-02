@@ -1,8 +1,8 @@
 // What the dashboard works out from the list of visits. No DOM here, so it can be tested as it is.
-import type { Mark, Visit } from '../types.ts';
+import { keyOf, problemsOf } from '../problems.ts';
+import type { Mark, Trouble, Visit, Wrong } from '../types.ts';
 
 const DAYS = 14;
-export type Trouble = 'broke' | 'rage' | 'wrote';
 
 /** The worst that happened, or null. Something that broke says more than the clicks around it. */
 export const troubleOf = (v: Visit): Trouble | null => v.errors ? 'broke' : v.rages ? 'rage' : v.reports ? 'wrote' : null;
@@ -10,25 +10,55 @@ export const troubleOf = (v: Visit): Trouble | null => v.errors ? 'broke' : v.ra
 /** Nothing to replay and nothing that went wrong or was named: only its steps were kept. These have a list of their own. */
 export const bareOf = (v: Visit) => v.replay === 'none' && !troubleOf(v) && !v.marks.some(m => m.kind === 'moment');
 
-/** Visits with the same trouble have the same key. */
-export function keyOf(v: Visit) {
-  const kind = troubleOf(v);
-  return kind && JSON.stringify(kind === 'broke' ? (v.after ? [kind, v.after] : [kind, '', v.error]) : kind === 'rage' ? [kind, v.rage] : [kind]);
-}
-
-export interface Group { key: string; kind: Trouble; visits: Visit[] }
+export interface Group { key: string; kind: Trouble; /** As it was in the latest of its visits. */ wrong: Wrong; visits: Visit[] }
 
 /** The same trouble in many visits, most often first. The visits keep their order. */
 export function groupsOf(visits: Visit[]): Group[] {
   const groups = new Map<string, Group>();
-  for (const v of visits) {
-    const key = keyOf(v);
-    if (!key) continue;
-    const group = groups.get(key) ?? { key, kind: troubleOf(v)!, visits: [] };
+  for (const v of visits) for (const wrong of problemsOf(v)) {
+    const key = keyOf(wrong), group = groups.get(key) ?? { key, kind: wrong.kind, wrong, visits: [] };
     group.visits.push(v);
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => b.visits.length - a.visits.length || b.visits[0]!.last - a.visits[0]!.last);
+}
+
+/** Something the visits of a problem share: `here` of its visits have it, and `there` of the `rest`. */
+export interface Shared { name: string; text: string; here: number; there: number; rest: number }
+
+/** The browser and the system of a visit. Either can be empty. */
+function browserOf({ browser }: Visit): [browser: string, system: string] {
+  const cut = browser.lastIndexOf(' on ');
+  return cut < 0 ? [browser, ''] : [browser.slice(0, cut), browser.slice(cut + 4)];
+}
+
+/** What could be said of a visit: its name, and how it goes on after "all 9". Of each list at most one is told. */
+const SAYS: ((v: Visit) => [name: string, words: string][])[] = [
+  v => [...new Set([...browserOf(v), v.browser])].filter(Boolean).map((name): [string, string] => [name, 'on ' + name]).concat(v.width > 0 && v.width <= 760 ? [['phones', 'on phones']] : []),
+  v => [v.user ? ['signed in', 'signed in'] : ['not signed in', 'not signed in']],
+];
+/** With fewer visits than this, in a problem or outside it, everything they share can be chance. */
+const LEAST = 3, OTHERS = 10;
+
+/**
+ * What the visits of a problem have in common, and the other visits mostly do not: that all are on Chrome says nothing when everyone is.
+ * All of them must have it, or four out of five when there are ten or more.
+ */
+export function commonOf(group: Visit[], all: Visit[]): Shared[] {
+  const ids = new Set(group.map(v => v.id)), rest = all.filter(v => !ids.has(v.id));
+  if (group.length < LEAST || rest.length < OTHERS) return [];
+  return SAYS.flatMap(say => {
+    const count = (visits: Visit[]) => { const n = new Map<string, number>(); for (const v of visits) for (const [name] of say(v)) n.set(name, (n.get(name) ?? 0) + 1); return n; };
+    const has = count(group), others = count(rest);
+    let best: Shared | undefined;
+    for (const [name, words] of new Map(group.flatMap(say))) {
+      const here = has.get(name)!, there = others.get(name) ?? 0, part = here / group.length, usual = there / rest.length;
+      if (part < (group.length < 10 ? 1 : .8) || usual > part / 2 || usual ** here > .05) continue;
+      // The one that sets them apart the most.
+      if (!best || part - usual > best.here / group.length - best.there / rest.length) best = { name, text: `${here === group.length ? 'all ' + here : here + ' of ' + group.length} ${words}`, here, there, rest: rest.length };
+    }
+    return best ? [best] : [];
+  });
 }
 
 export interface Day { from: number; to: number; all: number; bad: number }
@@ -47,6 +77,18 @@ export function daysOf(visits: Visit[], now = Date.now()): Day[] {
   }
   return days;
 }
+
+export interface Fine { all: number; fine: number }
+
+/** How many visits went fine in the last 7 days, and in the 7 before. That is null if some of them are no longer there. */
+export function fineOf(days: Day[], since: number): { now: Fine; before: Fine | null } {
+  const sum = (some: Day[]) => some.reduce((n, d) => ({ all: n.all + d.all, fine: n.fine + d.all - d.bad }), { all: 0, fine: 0 });
+  const before = since > days[0]!.from ? null : sum(days.slice(0, -7));
+  return { now: sum(days.slice(-7)), before: before?.all ? before : null };
+}
+
+/** A share in whole percent. It is only 0 or 100 when it is none or all of them. */
+export const percent = ({ all, fine }: Fine) => fine === all ? 100 : fine && Math.max(1, Math.floor(fine / all * 100));
 
 /** Whether a visit has every word that was searched for. */
 export function matches(v: Visit, search: string) {
@@ -68,7 +110,7 @@ const MOST = 8;
 function traits(v: Visit, part: Part, now: number): string[] {
   if (part === 'happened') return FIXED.happened.filter((_, i) => [v.errors, v.rages, v.reports, v.marks.some(m => m.kind === 'moment')][i]);
   if (part === 'when') { const d = new Date(now); return FIXED.when.filter((_, i) => v.last >= new Date(d.getFullYear(), d.getMonth(), d.getDate() - [0, 6][i]!).getTime()); }
-  const cut = v.browser.lastIndexOf(' on '), name = part === 'browser' ? (cut < 0 ? v.browser : v.browser.slice(0, cut)) : cut < 0 ? '' : v.browser.slice(cut + 4);
+  const name = browserOf(v)[part === 'browser' ? 0 : 1];
   return name ? [name] : [];
 }
 

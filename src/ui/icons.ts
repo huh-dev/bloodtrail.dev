@@ -1,7 +1,7 @@
 // The icons are from bloodicons.com. Each is a string of SVG, 24 by 24, with the blood as its first shape.
-import { iconOverview, iconPlayer, iconSettings, iconPlay, iconPause, iconForth, iconBack, iconRight, iconLeft, iconPanel, iconClose, iconFind, iconFilter, iconBin, iconUndo, iconPage, iconClick, iconRage, iconFill, iconError, iconMoment, iconReport } from 'bloodicons';
+import { iconOverview, iconPlayer, iconSettings, iconPlay, iconPause, iconForth, iconBack, iconRight, iconLeft, iconPanel, iconClose, iconFind, iconFilter, iconBin, iconUndo, iconPage, iconClick, iconRage, iconFill, iconError, iconMoment, iconReport, iconDown } from 'bloodicons';
 
-const ICONS = { overview: iconOverview, replays: iconPlayer, settings: iconSettings, play: iconPlay, pause: iconPause, forth: iconForth, back: iconBack, right: iconRight, left: iconLeft, panel: iconPanel, close: iconClose, find: iconFind, filter: iconFilter, bin: iconBin, undo: iconUndo, page: iconPage, click: iconClick, rage: iconRage, fill: iconFill, error: iconError, moment: iconMoment, report: iconReport };
+const ICONS = { overview: iconOverview, replays: iconPlayer, settings: iconSettings, play: iconPlay, pause: iconPause, forth: iconForth, back: iconBack, right: iconRight, left: iconLeft, panel: iconPanel, close: iconClose, find: iconFind, filter: iconFilter, bin: iconBin, undo: iconUndo, page: iconPage, click: iconClick, rage: iconRage, fill: iconFill, error: iconError, moment: iconMoment, report: iconReport, down: iconDown };
 
 export type IconName = keyof typeof ICONS;
 

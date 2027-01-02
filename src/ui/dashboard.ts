@@ -2,12 +2,13 @@ import type { Visit } from '../types.ts';
 import { bloodChart, dayName } from './blood.ts';
 import { icon, LOGO, type IconName } from './icons.ts';
 import { SHORTCUTS, shortcuts } from './keys.ts';
+import { keyOf, messageOf, problemsOf } from '../problems.ts';
 import { mountPlayer } from './player.ts';
 import { daysToPick, drawKept, pictures, SETTINGS, type Limits, type Rules } from './settings.ts';
 import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
 import { TOAST, toasts } from './toast.ts';
-import { bareOf, choicesOf, daysOf, groupsOf, keyOf, knotsOf, matches, passes, PARTS, sieve, troubleOf, type Day, type Group, type Part } from './sums.ts';
+import { bareOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, PARTS, percent, sieve, troubleOf, type Day, type Fine, type Group, type Part, type Shared } from './sums.ts';
 
 export interface DashboardOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
@@ -39,6 +40,7 @@ const RAIL = `<nav class="rail" id="rail" aria-label="Visits" hidden>
       <div class="seg" id="which" role="group" aria-label="Which visits"><button data-only="">all <span id="all"></span></button><button data-only="problems">problems <span id="bad"></span></button><button data-only="steps" id="bare" title="Visits where nothing happened that is worth a replay" hidden>steps <span id="bares"></span></button></div>
       <button class="btn chip" id="picked" hidden><span class="cut" id="picks"></span>${icon('close')}</button>
       <button class="btn chip" id="chip" hidden><span class="cut" id="only"></span>${icon('close')}</button>
+      <p class="soft" id="alike" hidden></p>
     </div>
     <div class="tools" id="tossed" hidden><button class="btn" id="empty-trash">empty the trash</button></div>
     <div class="list" id="list" tabindex="-1"><div class="glide" id="glide" hidden></div><div id="rows"></div><p class="soft" id="none" role="status" hidden>no visits match.</p><button class="link" id="more" hidden></button></div>
@@ -77,6 +79,8 @@ const HTML = `<aside class="side">
 ${TOAST}`;
 
 const EVERY = 5000;
+/** Of fewer visits than this, percent would say more than there is to say. */
+const FEW = 10;
 const STAMPS = { broke: 'broke', rage: 'rage clicks', wrote: 'wrote' };
 const who = (v: Visit) => v.user || v.browser || 'someone';
 
@@ -102,7 +106,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   let visits: Visit[] | null = null, since = 0, limits: Limits = {}, rules: Rules | undefined, live: Visit[] = [], trashed: Visit[] = [];
   /** Whether the list shows the trash. */
   let binned = false, refused = false, page: Page = 'overview', current: string | null = null;
-  let day: Day | null = null, only: '' | 'problems' | 'steps' = '', group: { key: string; name: string } | null = null, groups: Group[] = [], shown: Visit[] = [], picked = sieve();
+  let day: Day | null = null, unfolded: string | null = null, only: '' | 'problems' | 'steps' = '', group: { key: string; name: string } | null = null, groups: Group[] = [], shown: Visit[] = [], picked = sieve();
   /** What is on the screen already, by part, so nothing is drawn again under someone's hands. */
   const drawn = new Map<string, string>();
   /** The section that shows, and whether a visit has taken the place of the list, on a phone. */
@@ -134,14 +138,11 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     return line;
   }
   function stamp(kind: Group['kind']) { const box = make('span'); box.append(make('span', 'stamp ' + kind, STAMPS[kind])); return box; }
-  function what(v: Visit) {
-    const kind = troubleOf(v);
-    return kind === 'broke' ? (v.after ? 'after clicking ' + quote(v.after) : v.error || 'without a message')
-      : kind === 'rage' ? 'on ' + quote(v.rage) + ', and nothing happened' : 'about a problem nothing else shows';
-  }
-  const named = (g: Group) => problem(g.visits[0]!)?.[1] ?? 'only wrote about it';
+  /** A problem in the words of its latest visit, and how it came about. */
+  function named({ kind, wrong }: Group) { return kind === 'broke' ? messageOf(wrong.text) || 'an error without a message' : kind === 'rage' ? 'kept clicking ' + quote(wrong.text) : 'wrote about a problem nothing else shows'; }
+  function cameOf({ kind, wrong }: Group) { return kind === 'broke' ? (wrong.after ? 'after clicking ' + quote(wrong.after) : 'with no click just before it') : kind === 'rage' ? 'and nothing happened' : quote(wrong.text); }
+  const alikeIn = (g: Group) => commonOf(g.visits, live.filter(v => v.last >= since));
   function brief(v: Visit) { const p = problem(v); return make('span', 'what cut ' + (p ? p[0] : 'soft'), p ? p[1] : v.replay === 'none' ? 'no problems, only the steps' : 'no problems'); }
-  const go = () => { const box = make('span'); box.innerHTML = icon('right', 'go'); return box.firstElementChild!; };
   function line(id: string, ...parts: Element[]) { const b = make('button', 'line'); b.dataset.id = id; b.append(...parts); return b; }
 
   /** Redraws a list only when it changed. What stays keeps the focus, and moves to its new place. */
@@ -150,10 +151,11 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     if (drawn.get(id) === now) return false;
     drawn.set(id, now);
     const name = (n: Element) => (n as HTMLElement).dataset.id, tops = new Map([...box.children].map(n => [name(n), (n as HTMLElement).offsetTop]));
-    const focused = root.activeElement && box.contains(root.activeElement) ? name(root.activeElement.closest('[data-id]') ?? box) : undefined;
+    const active = root.activeElement, part = active && box.contains(active) ? active.closest('[data-id]') : null, focused = part ? name(part) : undefined;
+    const nth = part ? [...part.querySelectorAll('button')].indexOf(active as HTMLButtonElement) : -1;
     box.replaceChildren(...rows());
     const back = focused && [...box.children].find(n => name(n) === focused);
-    if (back) (back.querySelector('button') ?? back as HTMLElement).focus({ preventScroll: true });
+    if (back) (back.querySelectorAll('button')[Math.max(0, nth)] ?? back.querySelector('button') ?? back as HTMLElement).focus({ preventScroll: true });
     if (first || !tops.size) return true;
     for (const n of box.children as HTMLCollectionOf<HTMLElement>) {
       const was = tops.get(name(n));
@@ -163,12 +165,46 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     return true;
   }
 
-  /** Problems as rows. One opens the visits it happened in. */
+  /** What is known about a problem, before any of its visits is opened. */
+  function details(g: Group, alike: Shared[]) {
+    const box = make('div', 'details'), shares = make('div', 'shares'), latest = make('div'), watch = make('button', 'btn strong', g.visits.length === 1 ? 'watch the visit' : `watch the ${g.visits.length} visits`);
+    shares.append(make('p', 'soft', alike.length ? 'what these visits have in common' : g.visits.length < 3 ? 'too few visits to say what they have in common.' : 'nothing sets these visits apart from the others.'));
+    for (const { name, here, there, rest } of alike) {
+      const part = make('div', 'sharing');
+      part.append(make('span', 'name', name));
+      for (const [whose, n, of] of [['these visits', here, g.visits.length], ['other visits', there, rest]] as const) {
+        const bar = make('span', 'meter'), i = make('i');
+        i.style.width = share(n, of); bar.append(i);
+        part.append(make('span', 'soft', whose), bar, make('span', 'of', `${n} of ${of}`));
+      }
+      shares.append(part);
+    }
+    latest.append(...g.visits.slice(0, 3).map(v => {
+      const b = make('button', 'line');
+      b.dataset.visit = v.id; b.append(make('span', 'cut', who(v)), strip(v), make('span', 'soft', ago(v.last)));
+      return b;
+    }));
+    watch.dataset.watch = '';
+    box.append(make('p', 'soft from', cameOf(g) + ', last ' + ago(g.visits[0]!.last)), shares, latest, watch);
+    return box;
+  }
+  /** Problems as rows. One unfolds to what is known about it, and from there to its visits. */
   function drawProblems(minute: number, some: Group[]) {
-    fill('o-problems', [minute, some.map(g => [g.key, g.visits.length, g.visits[0]!.last])], () => some.length ? some.map(g => {
-      const v = g.visits[0]!;
-      return line(g.key, make('span', 'n', String(g.visits.length)), stamp(g.kind), make('span', 'what cut', what(v)), make('span', 'soft', 'last ' + ago(v.last)), go());
+    const alike = some.map(alikeIn);
+    fill('o-problems', [minute, some.map((g, i) => [g.key, alike[i], g.visits.map(v => [v.id, v.last])])], () => some.length ? some.map((g, i) => {
+      const item = make('div', 'problem'), b = make('button', 'line'), fold = make('div', 'fold'), inner = make('div'), chevron = make('span', 'chevron');
+      item.dataset.id = g.key; fold.id = 'fold-' + i; b.setAttribute('aria-controls', fold.id);
+      chevron.innerHTML = icon('down');
+      b.append(make('span', 'n', String(g.visits.length)), stamp(g.kind), make('span', 'what cut', named(g)), make('span', 'alike soft cut', alike[i]!.map(c => c.text).join(', ')), chevron);
+      inner.append(details(g, alike[i]!)); fold.append(inner); item.append(b, fold);
+      crease(item);
+      return item;
     }) : [make('p', 'soft', 'nothing has gone wrong.')]);
+  }
+  /** Opens or closes a problem, as `unfolded` says. */
+  function crease(item: HTMLElement) {
+    const open = item.dataset.id === unfolded, [b, fold] = item.children as HTMLCollectionOf<HTMLElement>;
+    b!.setAttribute('aria-expanded', String(open)); fold!.inert = !open;
   }
 
   /** Whether visits are missing from the last 14 days. */
@@ -179,10 +215,15 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     return 'since ' + (today ? at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' today' : dayName({ from: since, to: since }));
   }
   function drawOverview(minute: number) {
-    const whole = live.filter(v => v.last >= since), days = daysOf(whole), all = days.reduce((n, d) => n + d.all, 0), bad = days.reduce((n, d) => n + d.bad, 0);
-    const more = fill('lede', [all, bad], () => { const n = make('span', 'n', String(bad)), text = make('span'); text.append(n, ` of ${all} ${all === 1 ? 'visit' : 'visits'} hit a problem`); return [text]; });
+    const whole = live.filter(v => v.last >= since), days = daysOf(whole);
+    const { now, before } = fineOf(days, since), few = now.all < FEW || (!!before && before.all < FEW), part = (f: Fine) => few ? `${f.fine} of ${f.all}` : percent(f) + '%';
+    const more = fill('lede', [few, now], () => {
+      const text = make('span');
+      text.append(make('span', 'n', now.all ? part(now) : 'no'), few ? (now.all === 1 ? ' visit' : ' visits') : ' of visits', now.all ? ' went fine' : '');
+      return [text];
+    });
     if (more && !still.matches) $('lede').querySelector('.n')!.animate([{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)' });
-    $('span').textContent = span() + '.'; $('cut-off').hidden = !short(); $('no-steps').hidden = rules?.keepSteps !== false;
+    $('span').textContent = (since > days.at(-7)!.from ? span() : 'in the last 7 days') + '.' + (before ? ` ${part(before)} in the 7 before.` : ''); $('cut-off').hidden = !short(); $('no-steps').hidden = rules?.keepSteps !== false;
     chart.show(whole, since);
     drawProblems(minute, groups.slice(0, 5));
     const watchable = live.filter(v => v.replay !== 'none'), latest = (watchable.length ? watchable : live).slice(0, 5);
@@ -223,12 +264,14 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     $('chip').hidden = !day && !group;
     $('only').textContent = group ? group.name : day ? 'only ' + dayName(day) : '';
     $('chip').title = group?.name ?? '';
+    const same = groups.find(g => g.key === group?.key), alike = same ? alikeIn(same) : [];
+    $('alike').hidden = !alike.length; $('alike').textContent = alike.map(c => c.text).join(', ');
     for (const [id, n] of [['all', live.length - bare], ['bad', bad], ['bares', bare]] as const) $(id).textContent = n > 999 ? Math.floor(n / 1000) + 'k+' : String(n);
     // Not taken away while it is the one that is picked.
     $('bare').hidden = !bare && only !== 'steps';
     for (const b of $('which').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.only === only));
     const inOnly = (v: Visit) => only === 'problems' ? !!troubleOf(v) : bareOf(v) === (only === 'steps');
-    const near = binned ? trashed : live.filter(v => (!group || keyOf(v) === group.key) && (!day || (v.last >= day.from && (v.last < day.to || day.to > Date.now()))) && matches(v, search));
+    const near = binned ? trashed : live.filter(v => (!group || problemsOf(v).some(w => keyOf(w) === group!.key)) && (!day || (v.last >= day.from && (v.last < day.to || day.to > Date.now()))) && matches(v, search));
     const found = binned ? near : near.filter(v => passes(v, picked)), sifted = PARTS.some(p => picked[p].length);
     if (!binned) drawFilters(near.filter(inOnly));
     shown = binned ? found : found.filter(inOnly);
@@ -410,10 +453,15 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   $('all-problems').addEventListener('click', () => { only = 'problems'; picked = sieve(); turn('replays'); $('watch').focus({ preventScroll: true }); });
   $('o-visits').addEventListener('click', e => { const hit = (e.target as Element).closest<HTMLElement>('.line'); if (hit) watch(hit.dataset.id!); });
   $('o-problems').addEventListener('click', e => {
-    const key = (e.target as Element).closest<HTMLElement>('.line')?.dataset.id, g = groups.find(g => g.key === key);
-    if (!g) return;
+    const b = (e.target as Element).closest('button'), item = b?.closest<HTMLElement>('.problem'), g = groups.find(g => g.key === item?.dataset.id);
+    if (!b || !g) return;
+    if (b.hasAttribute('aria-expanded')) {
+      unfolded = unfolded === g.key ? null : g.key;
+      for (const other of $('o-problems').children) crease(other as HTMLElement);
+      return;
+    }
     group = { key: g.key, name: named(g) }; day = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = '';
-    turn('replays');
+    turn('replays', b.dataset.visit);
     $($('view').checkVisibility() ? 'watch' : 'list').focus({ preventScroll: true });
   });
   $('rows').addEventListener('click', e => {

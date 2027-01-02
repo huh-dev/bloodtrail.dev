@@ -206,6 +206,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .down .stamp { margin-right: 1ch; }
 .sk { background: var(--lift); animation: wait 1.2s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: .4; } }
+@keyframes appear { from { opacity: 0; } }
 
 /* The rail of pages. */
 .side { flex: none; width: 92px; display: flex; flex-direction: column; padding: 0 8px; }
@@ -276,8 +277,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .band:first-child { padding-top: 8px; }
 .band > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 .lede { font: 500 32px/1.2 var(--head); text-wrap: balance; }
-.lede .n { display: inline-block; color: var(--red-text); }
-.lede + p { display: none; }
+.lede .n { display: inline-block; }
 .link { margin-left: auto; }
 .key { display: flex; gap: 3ch; margin-left: auto; color: var(--ink-2); }
 .key i { display: inline-block; width: 14px; height: 10px; margin-right: 1ch; background: var(--red); }
@@ -286,10 +286,35 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 .line { display: grid; align-items: center; gap: 0 16px; width: calc(100% + 24px); margin: 0 -12px; padding: 9px 12px; border: 0; border-radius: var(--round); background: none; text-align: left; cursor: pointer; transition: background .15s; }
 .line:hover { background: var(--lift); }
 .line:focus-visible { outline-offset: -2px; }
-.line .go { width: 14px; height: 14px; color: var(--ink-3); transition: transform .25s var(--ease), color .15s; }
-.line:hover .go { color: var(--red); transform: translateX(4px); }
-#o-problems .line { grid-template-columns: 4ch 15ch minmax(0, 1fr) auto 18px; }
-#o-problems .n { text-align: right; }
+.problem > .line { grid-template-columns: 4ch 15ch minmax(0, 1.5fr) minmax(0, 1fr) 20px; }
+.problem .n { text-align: right; }
+.line[aria-expanded=true] .what { white-space: normal; overflow-wrap: anywhere; }
+/* The icon without its blood, which is too small to be read here, and with the corner in the middle, so it turns in place. */
+.chevron { display: grid; }
+.chevron .ic { width: 20px; height: 20px; color: var(--ink-2); transition: transform .28s var(--ease), color .15s; }
+.chevron path:first-child { display: none; }
+.chevron path { stroke-width: 2.4; transform: translateY(4.15px); }
+.line:hover .chevron .ic { color: var(--ink); }
+.line[aria-expanded=true] .chevron .ic { color: var(--ink); transform: rotate(180deg); }
+/* What is known about a problem, folded in below it. */
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s var(--ease); }
+.fold > div { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .28s; }
+[aria-expanded=true] + .fold { grid-template-rows: 1fr; }
+[aria-expanded=true] + .fold > div { visibility: visible; transition-delay: 0s; }
+.details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 40px; justify-items: start; padding: 2px 24px 28px calc(4ch + 16px); }
+.details > * { width: 100%; }
+.details > .from { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.btn.strong { width: auto; background: var(--ink); color: var(--ground); font-weight: 700; }
+.btn.strong:hover { background: color-mix(in srgb, var(--ink), var(--ground) 14%); }
+.details .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 11ch; padding-block: 5px; }
+.details .line > :last-child { text-align: right; }
+.shares { display: grid; gap: 10px; align-content: start; }
+.sharing { display: grid; grid-template-columns: 12ch minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; }
+.sharing .name { grid-column: 1 / -1; }
+.sharing .of { text-align: right; }
+.meter { height: 8px; border-radius: 3px; background: var(--bar); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--ink-3); }
+.name + .soft + .meter i { background: var(--red); }
 #o-visits .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 12ch; gap: 0 24px; }
 #o-visits .line > :last-child { text-align: right; }
 #o-problems > p, #o-visits > p { margin-top: 9px; }
@@ -356,6 +381,7 @@ export const DASHBOARD = `/* The rail is on the ground. The panel and the page a
 #which button::before { inset-inline: -.6ch; }
 .btn.chip { justify-content: space-between; width: 100%; margin-top: 12px; }
 .chip .ic { width: 17px; height: 17px; }
+#alike { margin-top: 8px; }
 .list { position: relative; flex: 1; min-height: 0; overflow: hidden auto; }
 .list:focus { outline: none; }
 .glide { position: absolute; top: 0; left: 0; right: 0; border-radius: var(--round); background: var(--lift); transition: transform .32s var(--ease), height .32s var(--ease); }
@@ -478,6 +504,8 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .six .shot { aspect-ratio: 3 / 2; }
   .two, #kept { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #kept > :first-child { grid-column: 1 / -1; }
+  .problem > .line { grid-template-columns: 4ch 13ch minmax(0, 2fr) minmax(0, 1fr) 20px; }
+  .details { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 520px) { .two, #kept { grid-template-columns: minmax(0, 1fr); } }
 /* A phone. The pages are tabs at the top, and the one you are on grows out of the sheet. A visit opens in place of the list. */
@@ -512,15 +540,18 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .down { padding-inline: 16px; }
   .band { gap: 12px; padding: 0 16px 36px; }
   .band:first-child, .page { padding: 24px 16px 36px; }
-  .lede + p, .page .head { display: block; }
+  .page .head { display: block; }
   .key { width: 100%; gap: 2ch; margin: 6px 0 0; white-space: nowrap; }
   .band .link { margin-left: 0; }
   .well { height: 220px; }
   .day span { font: 500 13px/22px var(--head); }
   .day.now span { left: auto; }
-  #o-problems .line { grid-template-columns: 3ch minmax(0, 1fr) auto; padding-block: 11px; }
-  #o-problems .what { grid-column: 2 / -1; grid-row: 2; white-space: normal; }
-  #o-problems .go { display: none; }
+  .problem > .line { grid-template-columns: 3ch minmax(0, 1fr) 20px; padding-block: 11px; }
+  .problem .what, .problem .alike { grid-column: 2 / -1; white-space: normal; overflow-wrap: anywhere; }
+  .problem .alike:empty { display: none; }
+  .chevron { grid-column: 3; grid-row: 1; }
+  .details { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 2px 0 26px; }
+  .details .line { min-height: 44px; }
   #o-visits .line { grid-template-columns: minmax(0, 1fr) auto; padding-block: 11px; }
   #o-visits .what { grid-column: 1 / -1; grid-row: 2; }
   #o-visits .strip { display: none; }
@@ -560,6 +591,8 @@ kbd { display: inline-block; min-width: 26px; padding: 0 .7ch; border-radius: 4p
   .slab { transform: none; opacity: 0; transition: opacity .15s, visibility 0s .15s; }
   .slab.on { opacity: 1; }
   .sk { animation: none; }
-  .nav .ic path:first-child, .here, .glide, .day i, .line .go, .leave .ic, .seg button::after { transition: none; }
-  .line:hover .go, .leave:hover .ic { transform: none; }
+  .nav .ic path:first-child, .here, .glide, .day i, .leave .ic, .seg button::after, .fold, .fold > div { transition: none; }
+  .chevron .ic { transition: color .15s; }
+  [aria-expanded=true] + .fold > div { animation: appear .15s; }
+  .leave:hover .ic { transform: none; }
 }`;

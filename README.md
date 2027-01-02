@@ -149,7 +149,7 @@ You can record all of one page and only the moments of another: `record={pathnam
 
 ## Player and dashboard
 
-The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits hit a problem and on which days, the problems themselves and the latest replays. From there you go to every replay, or to all visits with the same problem. The list of replays can be searched, and filtered by what happened, when, and the browser and system. A visit you delete goes to the trash, where you can restore it or delete it for good.
+The dashboard starts with an overview of the last 14 days, or of as many as are kept: how many visits went fine this week and the week before, on which days there were problems, the problems themselves and the latest replays. Each problem unfolds to what its visits have in common, such as "all 9 on iOS", when other visits mostly do not. From there you go to all visits with the same problem, or to every replay. The list of replays can be searched, and filtered by what happened, when, and the browser and system. A visit you delete goes to the trash, where you can restore it or delete it for good.
 
 If the dashboard has a page to itself, `back="/admin"` puts a button in it that leads back to your app.
 
