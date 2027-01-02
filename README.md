@@ -241,10 +241,33 @@ You still have to tell your visitors, and in many places ask them. That part is 
 | `keepSteps` | the dashboard's setting | `false` saves nothing of a visit with [only steps](#all-of-it-or-only-the-moments) |
 | `sourceMap(script)` | none | Finds the source map of a script, so errors show [your own code](#source-maps) |
 | `repo` | none | Your repo, such as `you/your-app` on GitHub. Adds a button that opens an issue with the problem filled in |
+| `onProblem(visit, problem)` | none | Called when something goes wrong, so you can [tell yourself](#hear-of-a-problem) |
 
 It returns `handler`, and `visits({ user })`, `read(id)`, `remove(id)`, `settings({ keepSteps, keepDays })` and `sweep()` for your own code. Those do not call `authorize`. `visits` also returns those in the trash, which have `trashed`, and `remove` deletes for good. Old visits are deleted while there is traffic; if there might be none, call `sweep()` from a daily job.
 
 Recording is open to anyone who can open your app, as with any analytics. Add your own rate limit to `POST /api/bloodtrail/trail` if you need one.
+
+### Hear of a problem
+
+`onProblem` is called once for each problem in a visit, after it is saved. Send it on to Slack or by mail:
+
+```ts
+const told = new Map();
+
+createBloodtrail({
+  // …
+  async onProblem(visit, problem) {
+    // At most once an hour for the same problem, however many visitors have it.
+    if (Date.now() - (told.get(problem.id) ?? 0) < 3600e3) return;
+    told.set(problem.id, Date.now());
+    await sendToSlack(`${problem.text} (visit ${visit.id})`); // yours
+  },
+});
+```
+
+`problem` has a `kind` (`broke`, `rage` or `wrote`), the `text` of the error, of what was clicked or of what the visitor wrote, and what was clicked `after` which it broke. Its `id` is the same for the same problem in every visit and browser; what a visitor wrote has an id of its own. What someone writes after something broke belongs to that, and is not a second call.
+
+With several servers, or on serverless hosting, keep `told` in your database. The server waits at most 2 seconds for `onProblem`, and an error in it never costs the recording. The text comes from a browser, and anyone can send a recording, so do not trust it.
 
 ### Source maps
 

@@ -41,6 +41,12 @@ export interface Wrong {
   after: string;
 }
 
+/** What `onProblem` is told. */
+export interface Problem extends Wrong {
+  /** The same for the same trouble in every visit and every browser. What a visitor wrote has an id of its own. */
+  id: string;
+}
+
 /** What the list shows about a visit. */
 export interface Visit {
   id: string;
@@ -66,6 +72,8 @@ export interface Visit {
   reports: number;
   /** What the visitor last wrote about a problem. */
   report: string;
+  /** What else went wrong, after the first error and the first thing clicked in vain. Missing when that is nothing. */
+  more?: Wrong[];
   /** The first and last step, on the visitor's clock. */
   from: number;
   to: number;

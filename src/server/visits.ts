@@ -1,5 +1,6 @@
 // What the recorder sends, checked, and how it adds up to a visit. Nothing here touches storage.
-import { isBreak, requestWords } from '../broke.ts';
+import { isBreak } from '../broke.ts';
+import { addWrong, wordsOf } from '../problems.ts';
 import type { ReplayEvent, Step, StepKind, Visit } from '../types.ts';
 
 const MAX_TEXT = 300, MAX_REPORT = 500, MAX_STACK = 4000, MAX_STEPS = 2000;
@@ -115,12 +116,12 @@ export function addBatch(found: StoredVisit | null, batch: Batch, got: number, b
     if ((broke || s.kind === 'page' || s.kind === 'rage' || s.kind === 'report' || s.kind === 'moment') && v.marks.length < MAX_MARKS) v.marks.push({ at: s.at, kind: broke ? 'error' : s.kind });
     if (s.kind === 'page' && !v.pages++) v.entry = s.text;
     if (s.kind === 'click') { v.clicks++; clicked = s; }
-    if (s.kind === 'rage' && !v.rages++) v.rage = s.text;
+    if (s.kind === 'rage') { if (v.rages++) addWrong(v, { kind: 'rage', text: s.text, after: '' }); else v.rage = s.text; }
     if (s.kind === 'report') { v.reports++; v.report = s.text; }
-    if (broke && !v.errors++) {
-      v.error = s.kind === 'request' ? requestWords(s) : s.text;
+    if (broke) {
       // A slow answer counts from when it was asked for.
-      v.after = clicked && clicked.at <= s.at && s.at - (s.took ?? 0) - clicked.at <= SOON ? clicked.text : '';
+      const text = wordsOf(s), after = clicked && clicked.at <= s.at && s.at - (s.took ?? 0) - clicked.at <= SOON ? clicked.text : '';
+      if (v.errors++) addWrong(v, { kind: 'broke', text, after }); else { v.error = text; v.after = after; }
     }
   }
   return { visit: v, keys: [...found?.keys ?? [], batch.key], bytes: (found?.bytes ?? 0) + bytes, clicked, ...failed !== undefined && { failed } };
