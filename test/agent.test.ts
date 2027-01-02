@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Step, Visit } from '../src/types.ts';
 import { actsOf } from '../src/ui/acts.ts';
-import { forAgent, insideOf } from '../src/ui/agent.ts';
+import { forAgent, insideOf, issueOf } from '../src/ui/agent.ts';
 
 const NOON = Date.UTC(2026, 0, 2, 12), visit = { user: 'ida@example.com', browser: 'Chrome on Mac', width: 1280 } as Visit;
 const steps = (...of: [number, Step['kind'], string, Partial<Step>?][]) => of.map(([at, kind, text, more]): Step => ({ at: NOON + at, kind, text, ...more }));
@@ -63,4 +63,19 @@ test('nothing in a recording can look like a line of ours', () => {
 test('a long visit is told from near the end', () => {
   const [text] = about(steps(...Array.from({ length: 50 }, (_, i): Parameters<typeof steps>[number] => [i * 10, 'click', 'Item ' + i]), [600, 'error', 'x']));
   assert.match(text, /\(30 earlier steps are left out\)\n31\. clicked "Item 30"\n[^]*50\. clicked "Item 49": broke/);
+});
+
+test('an issue has the problem in a block of code, without what the visitor wrote', () => {
+  const open = (list: Step[]) => { const acts = actsOf(list), url = issueOf('https://github.com/you/app', acts, acts.findLast(a => a.errors.length)!, visit); return { url, at: new URL(url), body: new URL(url).searchParams.get('body')!, title: new URL(url).searchParams.get('title')! }; };
+  const { at, body, title } = open(steps(...START, failed, [9000, 'report', 'I am Ida, ida@example.com']));
+  assert.equal(at.origin + at.pathname, 'https://github.com/you/app/issues/new');
+  assert.equal(title, 'POST /api/pay answered 500 after clicking "Pay now"');
+  assert.match(body, /^```text\n[^]*POST \/api\/pay answered 500[^]*\n```$/);
+  assert.ok(!/Ida|ida@|What they wrote/.test(body));
+  // Nothing in it can end the block, and mention someone after it.
+  const sly = open(steps([0, 'page', '/'], [5, 'click', '```` @you ![x](https://a.example)'], [9, 'error', 'no'])).body;
+  assert.match(sly, /^`{5}text\n[^]*\n`{5}$/);
+  // However much there is, the address is one that GitHub takes.
+  const long = open(steps(...Array.from({ length: 30 }, (_, i): [number, 'click', string] => [i * 10, 'click', i + ' ' + '\u{1f9db}'.repeat(140)]), [400, 'error', '\u5b57'.repeat(240)]));
+  assert.ok(long.url.length <= 7500 && /\(the rest did not fit\)\n```$/.test(long.body));
 });

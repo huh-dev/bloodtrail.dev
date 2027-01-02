@@ -52,8 +52,8 @@ function calls(frames: Frame[]) {
   return box;
 }
 
-/** The button that copies the problem for a coding agent, and what it copies in a few words. */
-function handOver(text: () => string, inside: string) {
+/** The button that copies the problem for a coding agent, the one that opens an issue with it, and what is in them in a few words. */
+function handOver(text: () => string, inside: string, issue: string | null) {
   const foot = make('div', 'foot'), copy = make('button', 'btn', 'copy for your agent'), what = make('button', 'link', 'what is in it'), about = make('p', 'soft', inside);
   const says = make('span', 'now'); says.setAttribute('role', 'status');
   about.id = 'inside'; about.hidden = true;
@@ -77,12 +77,18 @@ function handOver(text: () => string, inside: string) {
     clearTimeout(calm);
     calm = setTimeout(() => { copy.textContent = 'copy for your agent'; says.textContent = ''; }, 3000);
   });
-  foot.append(copy, what, about, says);
+  foot.append(copy);
+  if (issue) {
+    const to = make('a', 'btn', 'open an issue');
+    to.href = issue; to.target = '_blank'; to.rel = 'noopener noreferrer';
+    foot.append(to);
+  }
+  foot.append(what, about, says);
   return foot;
 }
 
-/** `text` is what an agent gets, and `inside` says what is in it. */
-export function reasons(a: Act, close: () => void, text: () => string, inside: string): HTMLElement[] {
+/** `text` is what an agent gets, `inside` says what is in it, and `issue` is where one is opened, if the app says where its code is. */
+export function reasons(a: Act, close: () => void, text: () => string, inside: string, issue: string | null): HTMLElement[] {
   const top = make('div', 'top'), shut = make('button', 'btn quiet icon'), body = make('div', 'why'), broke = a.causes.some(c => isBreak(c.step));
   shut.innerHTML = icon('close'); shut.setAttribute('aria-label', 'Close');
   shut.addEventListener('click', close);
@@ -94,5 +100,5 @@ export function reasons(a: Act, close: () => void, text: () => string, inside: s
   if (a.causes.length > MOST) body.append(make('p', 'soft', 'and ' + (a.causes.length - MOST) + ' more'));
   if (broke && a.causes.every(c => c.step.kind === 'request')) body.append(make('p', 'soft', 'the page threw no error after it.'));
   // A visitor who was offline, or an answer like 404, is nothing to fix in the code.
-  return broke ? [top, body, handOver(text, inside)] : [top, body];
+  return broke ? [top, body, handOver(text, inside, issue)] : [top, body];
 }

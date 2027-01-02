@@ -5,7 +5,7 @@ import { forPlayer, restsOf } from './rrweb.ts';
 import { icon } from './icons.ts';
 import { shortcuts } from './keys.ts';
 import { withStars } from '../stars.ts';
-import { forAgent, insideOf } from './agent.ts';
+import { forAgent, insideOf, issueOf } from './agent.ts';
 import { actsOf, answerOf, layOut, plainError, stampOf, wordsOf, type Act } from './acts.ts';
 import { isBreak } from '../broke.ts';
 import { reasons } from './reasons.ts';
@@ -318,13 +318,13 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions = {}, insi
   }
 
   // Why a step broke, over the foot of the replay. It stays until it is closed, or the replay goes elsewhere.
-  let carded: Act | null = null;
+  let carded: Act | null = null, repo: string | undefined;
   function openCard(a: Act) {
     if (!a.causes.length) return;
     closeCard(); showFull(null);
     carded = a;
     rows[acts.indexOf(a)]!.setAttribute('aria-expanded', 'true');
-    $('card').replaceChildren(...reasons(a, () => closeCard(true), () => forAgent(acts, a, visit!), insideOf(acts, a)));
+    $('card').replaceChildren(...reasons(a, () => closeCard(true), () => forAgent(acts, a, visit!), insideOf(acts, a, !!repo), repo ? issueOf(repo, acts, a, visit!) : null));
     $('card').hidden = false; $('card').scrollTop = 0;
     // On the side where the pointer is not, so what they did can still be seen.
     const deck = $('deck').getBoundingClientRect(), pointer = $('pointer').getBoundingClientRect();
@@ -385,7 +385,7 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions = {}, insi
     if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
     if (stale()) return;
     let events = forPlayer(recording.events);
-    visit = recording.visit;
+    visit = recording.visit; repo = recording.repo;
     steps = recording.steps;
     start = events[0]?.timestamp ?? steps[0]?.at ?? 0;
     const partly = !!visit.replay && steps.length > 0;

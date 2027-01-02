@@ -240,6 +240,7 @@ You still have to tell your visitors, and in many places ask them. That part is 
 | `maxVisitBytes` | 20 MB | A longer visit stops being recorded |
 | `keepSteps` | the dashboard's setting | `false` saves nothing of a visit with [only steps](#all-of-it-or-only-the-moments) |
 | `sourceMap(script)` | none | Finds the source map of a script, so errors show [your own code](#source-maps) |
+| `repo` | none | Your repo, such as `you/your-app` on GitHub. Adds a button that opens an issue with the problem filled in |
 
 It returns `handler`, and `visits({ user })`, `read(id)`, `remove(id)`, `settings({ keepSteps, keepDays })` and `sweep()` for your own code. Those do not call `authorize`. `visits` also returns those in the trash, which have `trashed`, and `remove` deletes for good. Old visits are deleted while there is traffic; if there might be none, call `sweep()` from a daily job.
 
