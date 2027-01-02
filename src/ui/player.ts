@@ -27,6 +27,8 @@ export interface PlayerOptions {
 export interface Inside {
   /** Put last among the controls. */
   tool: HTMLElement;
+  /** Whether a step is what the dashboard opened the visit for. */
+  sought(step: Step): boolean;
   /** Told where the replay is, on the visitor's clock. */
   time(at: number): void;
   /** The dashboard. The shortcuts work from anywhere in it. */
@@ -472,7 +474,7 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions = {}, insi
   }
   $('speed').addEventListener('click', hurry);
   /** What someone who opens a visit most likely wants to see. */
-  const turningPoint = () => steps.find(isBreak) ?? (['rage', 'report', 'moment'] as const).map(kind => steps.find(s => s.kind === kind)).find(s => s);
+  const turningPoint = () => (inside && steps.find(inside.sought)) ?? steps.find(isBreak) ?? (['rage', 'report', 'moment'] as const).map(kind => steps.find(s => s.kind === kind)).find(s => s);
   function sayWrote() { $('said').textContent = $('said').title = visit!.reports ? 'the visitor wrote: ' + quote(visit!.report) : ''; }
   // From a few seconds before, so what led to it shows.
   function showMoment() {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Visit } from '../src/types.ts';
 import { bareOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, percent, sieve, troubleOf } from '../src/ui/sums.ts';
-import { keyOf, messageOf, problemsOf, sameOf } from '../src/problems.ts';
+import { isWhere, keyOf, messageOf, problemsOf, sameOf } from '../src/problems.ts';
 
 const NOW = new Date(2026, 11, 29, 15).getTime(), HOUR = 3600000;
 let made = 0;
@@ -41,6 +41,10 @@ test('a visit with two problems is in both, and what belongs to another problem 
   assert.deepEqual(kinds({ errors: 1, error: 'a', after: 'Pay', rages: 2, rage: 'Pay', more: [{ kind: 'rage', text: 'Logo', after: '' }], reports: 1, report: 'help' }), ['broke a', 'rage Logo']);
   assert.deepEqual(kinds({ reports: 1, report: 'help' }), ['wrote help']);
   assert.deepEqual(kinds({}), []);
+  // Where in the replay it is, also when the other visits had it in another browser.
+  const x = { kind: 'broke' as const, text: "Cannot read properties of null (reading 'vat')", after: '' };
+  assert.ok(isWhere(x, { at: 1, kind: 'error', text: "null is not an object (evaluating 'o.vat')" }) && !isWhere(x, { at: 1, kind: 'error', text: 'a' }));
+  assert.ok(isWhere({ kind: 'broke', text: 'GET /x answered 500', after: '' }, { at: 1, kind: 'request', text: 'GET /x', status: 500 }));
 });
 
 test('one bug is one problem in every browser, and for every visitor', () => {

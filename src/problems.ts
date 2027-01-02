@@ -1,5 +1,5 @@
 // What went wrong in a visit, and when that is the same as in another. Shared by the server and the dashboard, so they count the same.
-import { requestWords } from './broke.ts';
+import { isBreak, requestWords } from './broke.ts';
 import type { Step, Visit, Wrong } from './types.ts';
 
 /** A page that breaks in new ways all the time must not make the list of visits long. */
@@ -61,3 +61,7 @@ export function problemsOf(v: Visit): Wrong[] {
 
 /** The same trouble has the same key in every visit. Two bugs behind one button are two problems. */
 export const keyOf = ({ kind, text, after }: Wrong) => JSON.stringify(kind === 'broke' ? [kind, after, sameOf(text)] : kind === 'rage' ? [kind, text] : [kind]);
+
+/** Whether a step is where this went wrong. */
+export const isWhere = (wrong: Wrong, s: Step) => wrong.kind === 'broke' ? isBreak(s) && same(wrong, { kind: 'broke', text: wordsOf(s), after: '' })
+  : wrong.kind === 'rage' ? s.kind === 'rage' && s.text === wrong.text : s.kind === 'report';

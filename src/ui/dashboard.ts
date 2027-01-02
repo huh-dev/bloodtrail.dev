@@ -1,8 +1,8 @@
-import type { Visit } from '../types.ts';
+import type { Visit, Wrong } from '../types.ts';
 import { bloodChart, dayName } from './blood.ts';
 import { icon, LOGO, type IconName } from './icons.ts';
 import { SHORTCUTS, shortcuts } from './keys.ts';
-import { keyOf, messageOf, problemsOf } from '../problems.ts';
+import { isWhere, keyOf, messageOf, problemsOf } from '../problems.ts';
 import { mountPlayer } from './player.ts';
 import { daysToPick, drawKept, pictures, SETTINGS, type Limits, type Rules } from './settings.ts';
 import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
@@ -106,7 +106,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   let visits: Visit[] | null = null, since = 0, limits: Limits = {}, rules: Rules | undefined, live: Visit[] = [], trashed: Visit[] = [];
   /** Whether the list shows the trash. */
   let binned = false, refused = false, page: Page = 'overview', current: string | null = null;
-  let day: Day | null = null, unfolded: string | null = null, only: '' | 'problems' | 'steps' = '', group: { key: string; name: string } | null = null, groups: Group[] = [], shown: Visit[] = [], picked = sieve();
+  let day: Day | null = null, unfolded: string | null = null, only: '' | 'problems' | 'steps' = '', group: { key: string; name: string; wrong: Wrong } | null = null, groups: Group[] = [], shown: Visit[] = [], picked = sieve();
   /** What is on the screen already, by part, so nothing is drawn again under someone's hands. */
   const drawn = new Map<string, string>();
   /** The section that shows, and whether a visit has taken the place of the list, on a phone. */
@@ -116,6 +116,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   const player = mountPlayer($('view'), { ...options.endpoint !== undefined && { endpoint: options.endpoint }, theme: mine.theme ?? appTheme }, {
     tool,
     time(now) { const v = current && visits?.find(v => v.id === current); spot = v ? [v, now] : null; follow(); },
+    sought: step => !!group && isWhere(group.wrong, step),
     box: view.box, keys,
   });
   const chart = bloodChart($('chart'), one => { day = one; group = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = ''; turn('replays'); });
@@ -460,7 +461,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
       for (const other of $('o-problems').children) crease(other as HTMLElement);
       return;
     }
-    group = { key: g.key, name: named(g) }; day = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = '';
+    group = { key: g.key, name: named(g), wrong: g.wrong }; day = null; only = ''; picked = sieve(); $<HTMLInputElement>('search').value = '';
     turn('replays', b.dataset.visit);
     $($('view').checkVisibility() ? 'watch' : 'list').focus({ preventScroll: true });
   });
