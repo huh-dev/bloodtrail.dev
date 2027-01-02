@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Visit } from '../src/types.ts';
-import { bareOf, choicesOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, percent, sieve, troubleOf } from '../src/ui/sums.ts';
+import { bareOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, percent, sieve, troubleOf } from '../src/ui/sums.ts';
 import { keyOf, messageOf, sameOf } from '../src/problems.ts';
 
 const NOW = new Date(2026, 11, 29, 15).getTime(), HOUR = 3600000;
@@ -50,6 +50,24 @@ test('one bug is one problem in every browser, and for every visitor', () => {
   differ('Minified React error #418', 'Minified React error #423');
   differ('a deadbeefed word', 'an effaced word', '');
   assert.equal(messageOf('Uncaught (in promise) Error: no (really) (app.js:3)'), 'Error: no (really)');
+});
+
+test('what visits have in common is only said when the others do not have it', () => {
+  const some = (n: number, what: Partial<Visit> = {}) => Array.from({ length: n }, () => visit(what)), says = (group: Visit[], rest: Visit[]) => commonOf(group, [...rest, ...group]).map(c => c.text);
+  const ios = { browser: 'Safari on iOS', width: 390 }, rest = [...some(16), ...some(4, { browser: 'Safari on Mac' }), ...some(2, { ...ios, user: 'a' })];
+  assert.deepEqual(says(some(4, ios), rest), ['all 4 on iOS']);
+  assert.deepEqual(commonOf(some(4, { ...ios, user: 'a' }), rest).map(c => [c.name, c.here, c.there, c.rest]), [['iOS', 4, 2, 22], ['signed in', 4, 2, 22]]);
+  // Everyone is on Chrome, so that says nothing.
+  assert.deepEqual(says(some(9), rest), []);
+  // Chance: too few of them, too few others, and three of something that is not rare.
+  assert.deepEqual(says(some(2, ios), rest), []);
+  assert.deepEqual(says(some(4, ios), some(9)), []);
+  assert.deepEqual(says(some(3, { user: 'a' }), [...some(6, { user: 'a' }), ...some(8)]), []);
+  // Of many, a few can be otherwise. Of few, all have to.
+  assert.deepEqual(says([...some(9, ios), ...some(1)], rest), ['9 of 10 on iOS']);
+  assert.deepEqual(says([...some(8, ios), ...some(1)], rest), []);
+  // A browser that says nothing of itself.
+  assert.deepEqual(says(some(5, { browser: '', width: 0 }), rest), []);
 });
 
 test('how many went fine is of whole weeks only', () => {

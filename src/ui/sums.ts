@@ -23,6 +23,44 @@ export function groupsOf(visits: Visit[]): Group[] {
   return [...groups.values()].sort((a, b) => b.visits.length - a.visits.length || b.visits[0]!.last - a.visits[0]!.last);
 }
 
+/** Something the visits of a problem share: `here` of its visits have it, and `there` of the `rest`. */
+export interface Shared { name: string; text: string; here: number; there: number; rest: number }
+
+/** The browser and the system of a visit. Either can be empty. */
+function browserOf({ browser }: Visit): [browser: string, system: string] {
+  const cut = browser.lastIndexOf(' on ');
+  return cut < 0 ? [browser, ''] : [browser.slice(0, cut), browser.slice(cut + 4)];
+}
+
+/** What could be said of a visit: its name, and how it goes on after "all 9". Of each list at most one is told. */
+const SAYS: ((v: Visit) => [name: string, words: string][])[] = [
+  v => [...new Set([...browserOf(v), v.browser])].filter(Boolean).map((name): [string, string] => [name, 'on ' + name]).concat(v.width > 0 && v.width <= 760 ? [['phones', 'on phones']] : []),
+  v => [v.user ? ['signed in', 'signed in'] : ['not signed in', 'not signed in']],
+];
+/** With fewer visits than this, in a problem or outside it, everything they share can be chance. */
+const LEAST = 3, OTHERS = 10;
+
+/**
+ * What the visits of a problem have in common, and the other visits mostly do not: that all are on Chrome says nothing when everyone is.
+ * All of them must have it, or four out of five when there are ten or more.
+ */
+export function commonOf(group: Visit[], all: Visit[]): Shared[] {
+  const ids = new Set(group.map(v => v.id)), rest = all.filter(v => !ids.has(v.id));
+  if (group.length < LEAST || rest.length < OTHERS) return [];
+  return SAYS.flatMap(say => {
+    const count = (visits: Visit[]) => { const n = new Map<string, number>(); for (const v of visits) for (const [name] of say(v)) n.set(name, (n.get(name) ?? 0) + 1); return n; };
+    const has = count(group), others = count(rest);
+    let best: Shared | undefined;
+    for (const [name, words] of new Map(group.flatMap(say))) {
+      const here = has.get(name)!, there = others.get(name) ?? 0, part = here / group.length, usual = there / rest.length;
+      if (part < (group.length < 10 ? 1 : .8) || usual > part / 2 || usual ** here > .05) continue;
+      // The one that sets them apart the most.
+      if (!best || part - usual > best.here / group.length - best.there / rest.length) best = { name, text: `${here === group.length ? 'all ' + here : here + ' of ' + group.length} ${words}`, here, there, rest: rest.length };
+    }
+    return best ? [best] : [];
+  });
+}
+
 export interface Day { from: number; to: number; all: number; bad: number }
 
 /** The last two weeks, today last, as this browser's calendar has them. A visit belongs to the day it ended. */
@@ -67,12 +105,6 @@ export const sieve = (): Sieve => ({ happened: [], when: [], browser: [], system
 const FIXED = { happened: ['broke', 'rage clicks', 'wrote', 'moment'], when: ['today', 'last 7 days'] };
 /** Anyone can send a browser with a name of its own, so not every one gets a button. */
 const MOST = 8;
-
-/** The browser and the system of a visit. Either can be empty. */
-function browserOf({ browser }: Visit): [browser: string, system: string] {
-  const cut = browser.lastIndexOf(' on ');
-  return cut < 0 ? [browser, ''] : [browser.slice(0, cut), browser.slice(cut + 4)];
-}
 
 /** What a visit is, of one part. A visit can have broken and been written about, and today is also in the last 7 days. */
 function traits(v: Visit, part: Part, now: number): string[] {
