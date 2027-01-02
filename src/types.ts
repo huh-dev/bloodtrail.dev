@@ -66,6 +66,8 @@ export interface Visit {
   reports: number;
   /** What the visitor last wrote about a problem. */
   report: string;
+  /** What else went wrong, after the first error and the first thing clicked in vain. Missing when that is nothing. */
+  more?: Wrong[];
   /** The first and last step, on the visitor's clock. */
   from: number;
   to: number;

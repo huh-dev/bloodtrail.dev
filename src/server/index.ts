@@ -9,7 +9,7 @@ export { toNode } from './node.ts';
 export { fileSourceMaps, type FindMap } from './sourcemaps.ts';
 export type { Change, Settings, Storage } from './storage.ts';
 export type { StoredBatch, StoredVisit } from './visits.ts';
-export type { Frame, Mark, Recording, ReplayEvent, Step, StepKind, Visit } from '../types.ts';
+export type { Frame, Mark, Recording, ReplayEvent, Step, StepKind, Trouble, Visit, Wrong } from '../types.ts';
 
 export interface BloodtrailOptions {
   storage: Storage;

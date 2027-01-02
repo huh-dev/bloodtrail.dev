@@ -12,7 +12,7 @@ export const bareOf = (v: Visit) => v.replay === 'none' && !troubleOf(v) && !v.m
 
 export interface Group { key: string; kind: Trouble; /** As it was in the latest of its visits. */ wrong: Wrong; visits: Visit[] }
 
-/** The same trouble in many visits, most often first. The visits keep their order. */
+/** The same trouble in many visits, most often first. A visit is in each of its problems, and the visits keep their order. */
 export function groupsOf(visits: Visit[]): Group[] {
   const groups = new Map<string, Group>();
   for (const v of visits) for (const wrong of problemsOf(v)) {
@@ -92,7 +92,7 @@ export const percent = ({ all, fine }: Fine) => fine === all ? 100 : fine && Mat
 
 /** Whether a visit has every word that was searched for. */
 export function matches(v: Visit, search: string) {
-  const text = [v.user, v.browser, v.entry, v.after, v.error, v.rage, v.report, v.id].join('\n').toLowerCase();
+  const text = [v.user, v.browser, v.entry, v.after, v.error, v.rage, v.report, v.id, ...(v.more ?? []).flatMap(m => [m.text, m.after])].join('\n').toLowerCase();
   return search.toLowerCase().split(/\s+/).every(word => text.includes(word));
 }
 

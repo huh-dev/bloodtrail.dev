@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Visit } from '../src/types.ts';
 import { bareOf, choicesOf, commonOf, daysOf, fineOf, groupsOf, knotsOf, matches, passes, percent, sieve, troubleOf } from '../src/ui/sums.ts';
-import { keyOf, messageOf, sameOf } from '../src/problems.ts';
+import { keyOf, messageOf, problemsOf, sameOf } from '../src/problems.ts';
 
 const NOW = new Date(2026, 11, 29, 15).getTime(), HOUR = 3600000;
 let made = 0;
@@ -29,6 +29,18 @@ test('the same trouble is one problem, the most common first', () => {
   assert.deepEqual(groups.map(g => [g.kind, g.visits.length, g.visits[0]!.error]), [['broke', 2, 'a'], ['rage', 1, ''], ['broke', 1, 'b'], ['broke', 1, 'a']]);
   // What was clicked and what the browser said are never taken for each other.
   assert.notEqual(keyOf({ kind: 'broke', text: '', after: 'x' }), keyOf({ kind: 'broke', text: 'x', after: '' }));
+});
+
+test('a visit with two problems is in both, and what belongs to another problem is not one of its own', () => {
+  const b = { kind: 'broke' as const, text: 'b', after: 'Save' }, two = visit({ errors: 2, error: 'a', after: 'Pay', more: [b] });
+  const groups = groupsOf([two, visit({ errors: 1, error: 'b', after: 'Save' })]);
+  assert.deepEqual(groups.map(g => [g.wrong.text, g.visits.length]), [['b', 2], ['a', 1]]);
+  assert.ok(matches(two, 'save') && !matches(two, 'logo'));
+  const kinds = (what: Partial<Visit>) => problemsOf(visit(what)).map(w => w.kind + ' ' + w.text);
+  // Clicking on and on where it broke is the break. Somewhere else it is not.
+  assert.deepEqual(kinds({ errors: 1, error: 'a', after: 'Pay', rages: 2, rage: 'Pay', more: [{ kind: 'rage', text: 'Logo', after: '' }], reports: 1, report: 'help' }), ['broke a', 'rage Logo']);
+  assert.deepEqual(kinds({ reports: 1, report: 'help' }), ['wrote help']);
+  assert.deepEqual(kinds({}), []);
 });
 
 test('one bug is one problem in every browser, and for every visitor', () => {
