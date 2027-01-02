@@ -2,12 +2,13 @@ import type { Visit } from '../types.ts';
 import { bloodChart, dayName } from './blood.ts';
 import { icon, LOGO, type IconName } from './icons.ts';
 import { SHORTCUTS, shortcuts } from './keys.ts';
+import { keyOf, messageOf, problemsOf } from '../problems.ts';
 import { mountPlayer } from './player.ts';
 import { daysToPick, drawKept, pictures, SETTINGS, type Limits, type Rules } from './settings.ts';
 import { ago, baseOf, get, make, many, open, problem, quote, share, statusOf, type Theme } from './shared.ts';
 import { BASE, DASHBOARD } from './styles.ts';
 import { TOAST, toasts } from './toast.ts';
-import { bareOf, choicesOf, daysOf, groupsOf, keyOf, knotsOf, matches, passes, PARTS, sieve, troubleOf, type Day, type Group, type Part } from './sums.ts';
+import { bareOf, choicesOf, daysOf, groupsOf, knotsOf, matches, passes, PARTS, sieve, troubleOf, type Day, type Group, type Part } from './sums.ts';
 
 export interface DashboardOptions {
   /** Where the server handler is mounted. Default `/api/bloodtrail`. */
@@ -134,12 +135,8 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     return line;
   }
   function stamp(kind: Group['kind']) { const box = make('span'); box.append(make('span', 'stamp ' + kind, STAMPS[kind])); return box; }
-  function what(v: Visit) {
-    const kind = troubleOf(v);
-    return kind === 'broke' ? (v.after ? 'after clicking ' + quote(v.after) : v.error || 'without a message')
-      : kind === 'rage' ? 'on ' + quote(v.rage) + ', and nothing happened' : 'about a problem nothing else shows';
-  }
-  const named = (g: Group) => problem(g.visits[0]!)?.[1] ?? 'only wrote about it';
+  /** A problem in the words of its latest visit. */
+  function named({ kind, wrong }: Group) { return kind === 'broke' ? messageOf(wrong.text) || 'an error without a message' : kind === 'rage' ? 'kept clicking ' + quote(wrong.text) : 'wrote about a problem nothing else shows'; }
   function brief(v: Visit) { const p = problem(v); return make('span', 'what cut ' + (p ? p[0] : 'soft'), p ? p[1] : v.replay === 'none' ? 'no problems, only the steps' : 'no problems'); }
   const go = () => { const box = make('span'); box.innerHTML = icon('right', 'go'); return box.firstElementChild!; };
   function line(id: string, ...parts: Element[]) { const b = make('button', 'line'); b.dataset.id = id; b.append(...parts); return b; }
@@ -167,7 +164,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
   function drawProblems(minute: number, some: Group[]) {
     fill('o-problems', [minute, some.map(g => [g.key, g.visits.length, g.visits[0]!.last])], () => some.length ? some.map(g => {
       const v = g.visits[0]!;
-      return line(g.key, make('span', 'n', String(g.visits.length)), stamp(g.kind), make('span', 'what cut', what(v)), make('span', 'soft', 'last ' + ago(v.last)), go());
+      return line(g.key, make('span', 'n', String(g.visits.length)), stamp(g.kind), make('span', 'what cut', named(g)), make('span', 'soft', 'last ' + ago(v.last)), go());
     }) : [make('p', 'soft', 'nothing has gone wrong.')]);
   }
 
@@ -228,7 +225,7 @@ export function mountDashboard(host: HTMLElement, options: DashboardOptions = {}
     $('bare').hidden = !bare && only !== 'steps';
     for (const b of $('which').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.only === only));
     const inOnly = (v: Visit) => only === 'problems' ? !!troubleOf(v) : bareOf(v) === (only === 'steps');
-    const near = binned ? trashed : live.filter(v => (!group || keyOf(v) === group.key) && (!day || (v.last >= day.from && (v.last < day.to || day.to > Date.now()))) && matches(v, search));
+    const near = binned ? trashed : live.filter(v => (!group || problemsOf(v).some(w => keyOf(w) === group!.key)) && (!day || (v.last >= day.from && (v.last < day.to || day.to > Date.now()))) && matches(v, search));
     const found = binned ? near : near.filter(v => passes(v, picked)), sifted = PARTS.some(p => picked[p].length);
     if (!binned) drawFilters(near.filter(inOnly));
     shown = binned ? found : found.filter(inOnly);

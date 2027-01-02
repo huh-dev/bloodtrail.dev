@@ -1,8 +1,8 @@
 // What the dashboard works out from the list of visits. No DOM here, so it can be tested as it is.
-import type { Mark, Visit } from '../types.ts';
+import { keyOf, problemsOf } from '../problems.ts';
+import type { Mark, Trouble, Visit, Wrong } from '../types.ts';
 
 const DAYS = 14;
-export type Trouble = 'broke' | 'rage' | 'wrote';
 
 /** The worst that happened, or null. Something that broke says more than the clicks around it. */
 export const troubleOf = (v: Visit): Trouble | null => v.errors ? 'broke' : v.rages ? 'rage' : v.reports ? 'wrote' : null;
@@ -10,21 +10,13 @@ export const troubleOf = (v: Visit): Trouble | null => v.errors ? 'broke' : v.ra
 /** Nothing to replay and nothing that went wrong or was named: only its steps were kept. These have a list of their own. */
 export const bareOf = (v: Visit) => v.replay === 'none' && !troubleOf(v) && !v.marks.some(m => m.kind === 'moment');
 
-/** Visits with the same trouble have the same key. */
-export function keyOf(v: Visit) {
-  const kind = troubleOf(v);
-  return kind && JSON.stringify(kind === 'broke' ? (v.after ? [kind, v.after] : [kind, '', v.error]) : kind === 'rage' ? [kind, v.rage] : [kind]);
-}
-
-export interface Group { key: string; kind: Trouble; visits: Visit[] }
+export interface Group { key: string; kind: Trouble; /** As it was in the latest of its visits. */ wrong: Wrong; visits: Visit[] }
 
 /** The same trouble in many visits, most often first. The visits keep their order. */
 export function groupsOf(visits: Visit[]): Group[] {
   const groups = new Map<string, Group>();
-  for (const v of visits) {
-    const key = keyOf(v);
-    if (!key) continue;
-    const group = groups.get(key) ?? { key, kind: troubleOf(v)!, visits: [] };
+  for (const v of visits) for (const wrong of problemsOf(v)) {
+    const key = keyOf(wrong), group = groups.get(key) ?? { key, kind: wrong.kind, wrong, visits: [] };
     group.visits.push(v);
     groups.set(key, group);
   }
@@ -64,11 +56,17 @@ const FIXED = { happened: ['broke', 'rage clicks', 'wrote', 'moment'], when: ['t
 /** Anyone can send a browser with a name of its own, so not every one gets a button. */
 const MOST = 8;
 
+/** The browser and the system of a visit. Either can be empty. */
+function browserOf({ browser }: Visit): [browser: string, system: string] {
+  const cut = browser.lastIndexOf(' on ');
+  return cut < 0 ? [browser, ''] : [browser.slice(0, cut), browser.slice(cut + 4)];
+}
+
 /** What a visit is, of one part. A visit can have broken and been written about, and today is also in the last 7 days. */
 function traits(v: Visit, part: Part, now: number): string[] {
   if (part === 'happened') return FIXED.happened.filter((_, i) => [v.errors, v.rages, v.reports, v.marks.some(m => m.kind === 'moment')][i]);
   if (part === 'when') { const d = new Date(now); return FIXED.when.filter((_, i) => v.last >= new Date(d.getFullYear(), d.getMonth(), d.getDate() - [0, 6][i]!).getTime()); }
-  const cut = v.browser.lastIndexOf(' on '), name = part === 'browser' ? (cut < 0 ? v.browser : v.browser.slice(0, cut)) : cut < 0 ? '' : v.browser.slice(cut + 4);
+  const name = browserOf(v)[part === 'browser' ? 0 : 1];
   return name ? [name] : [];
 }
 

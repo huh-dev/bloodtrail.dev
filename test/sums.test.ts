@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Visit } from '../src/types.ts';
-import { bareOf, choicesOf, daysOf, groupsOf, keyOf, knotsOf, matches, passes, sieve, troubleOf } from '../src/ui/sums.ts';
+import { bareOf, choicesOf, daysOf, groupsOf, knotsOf, matches, passes, sieve, troubleOf } from '../src/ui/sums.ts';
+import { keyOf, messageOf, sameOf } from '../src/problems.ts';
 
 const NOW = new Date(2026, 11, 29, 15).getTime(), HOUR = 3600000;
 let made = 0;
@@ -23,10 +24,32 @@ test('a visit is only its steps when there is nothing to replay and nothing went
 
 test('the same trouble is one problem, the most common first', () => {
   const pay = { errors: 1, after: 'Pay', error: 'a' };
-  const groups = groupsOf([visit({ rages: 1, rage: 'Logo' }), visit(pay), visit(), visit({ ...pay, error: 'b' }), visit({ errors: 1, error: 'a' })]);
-  assert.deepEqual(groups.map(g => [g.kind, g.visits.length]), [['broke', 2], ['rage', 1], ['broke', 1]]);
+  const groups = groupsOf([visit({ rages: 1, rage: 'Logo' }), visit(pay), visit(), visit({ ...pay, error: 'b' }), visit(pay), visit({ errors: 1, error: 'a' })]);
+  // Two errors behind one button are two problems, and so is one without a click.
+  assert.deepEqual(groups.map(g => [g.kind, g.visits.length, g.visits[0]!.error]), [['broke', 2, 'a'], ['rage', 1, ''], ['broke', 1, 'b'], ['broke', 1, 'a']]);
   // What was clicked and what the browser said are never taken for each other.
-  assert.notEqual(keyOf(visit({ errors: 1, after: 'x' })), keyOf(visit({ errors: 1, error: 'x' })));
+  assert.notEqual(keyOf({ kind: 'broke', text: '', after: 'x' }), keyOf({ kind: 'broke', text: 'x', after: '' }));
+});
+
+test('one bug is one problem in every browser, and for every visitor', () => {
+  const alike = (...errors: string[]) => assert.deepEqual([...new Set(errors.map(sameOf))].length, 1, errors.map(sameOf).join(' | '));
+  const differ = (...errors: string[]) => assert.equal(new Set(errors.map(sameOf)).size, errors.length, errors.map(sameOf).join(' | '));
+  // Chrome, Firefox and Safari, each with what it puts around it.
+  alike("Uncaught TypeError: Cannot read properties of undefined (reading 'number') (app-3f2a.js:36)", 'TypeError: can\'t access property "number", reply.order is undefined', "TypeError: undefined is not an object (evaluating 'reply.order.number') (app-99.js:1)", "Cannot read property 'number' of undefined");
+  alike("TypeError: Cannot read properties of null (reading 'map')", "null is not an object (evaluating 'load(a, b()).items.map(x => x.id')");
+  alike("TypeError: Cannot set properties of undefined (setting 'x')", "TypeError: undefined is not an object (evaluating 'a.x = 1')");
+  alike('TypeError: cart.add is not a function', "TypeError: cart.add is not a function. (In 'cart.add(1)', 'cart.add' is undefined)");
+  alike('ReferenceError: gtag is not defined', "ReferenceError: Can't find variable: gtag");
+  alike('TypeError: Failed to fetch', 'TypeError: Load failed', 'TypeError: NetworkError when attempting to fetch resource.');
+  alike('TypeError: Failed to fetch dynamically imported module: https://a.example/x-1.js', 'TypeError: error loading dynamically imported module: https://a.example/x-2.js', 'TypeError: Importing a module script failed.');
+  alike('PUT /api/orders/12 answered 500', 'PUT /api/orders/7 answered 500');
+  alike('no order 5a3b1e00-1111-4222-8333-123456789abc', 'no order 5a3b1e01-1111-4222-8333-123456789abd');
+  // What tells two apart stays.
+  differ("Cannot read properties of undefined (reading 'a')", "Cannot read properties of undefined (reading 'b')", "Cannot read properties of null (reading 'a')");
+  differ('PUT /api/orders/12 answered 500', 'PUT /api/orders/12 answered 503', 'POST /api/orders/12 answered 500', 'PUT /api/v2/orders/12 answered 500');
+  differ('Minified React error #418', 'Minified React error #423');
+  differ('a deadbeefed word', 'an effaced word', '');
+  assert.equal(messageOf('Uncaught (in promise) Error: no (really) (app.js:3)'), 'Error: no (really)');
 });
 
 test('every visit of the last two weeks is on its own calendar day', () => {
