@@ -41,6 +41,12 @@ export interface Wrong {
   after: string;
 }
 
+/** What `onProblem` is told. */
+export interface Problem extends Wrong {
+  /** The same for the same trouble in every visit and every browser. What a visitor wrote has an id of its own. */
+  id: string;
+}
+
 /** What the list shows about a visit. */
 export interface Visit {
   id: string;

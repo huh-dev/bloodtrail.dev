@@ -1,4 +1,5 @@
-import type { Recording, Visit } from '../types.ts';
+import { newIn } from '../problems.ts';
+import type { Problem, Recording, Visit } from '../types.ts';
 import { withSource, type FindMap } from './sourcemaps.ts';
 import type { Settings, Storage } from './storage.ts';
 import { addBatch, isBare, onlySteps, overLimit, readBatch, validId, wholeSince } from './visits.ts';
@@ -9,7 +10,7 @@ export { toNode } from './node.ts';
 export { fileSourceMaps, type FindMap } from './sourcemaps.ts';
 export type { Change, Settings, Storage } from './storage.ts';
 export type { StoredBatch, StoredVisit } from './visits.ts';
-export type { Frame, Mark, Recording, ReplayEvent, Step, StepKind, Trouble, Visit, Wrong } from '../types.ts';
+export type { Frame, Mark, Problem, Recording, ReplayEvent, Step, StepKind, Trouble, Visit, Wrong } from '../types.ts';
 
 export interface BloodtrailOptions {
   storage: Storage;
@@ -44,6 +45,12 @@ export interface BloodtrailOptions {
    * be opened as an issue there.
    */
   repo?: string;
+  /**
+   * Called when something goes wrong in a visit that had not gone wrong in it before, once it is saved: to tell you by mail or in
+   * a chat. Many visitors can have the same problem, so look at `problem.id` before you tell of it again. What is in it comes
+   * from a browser, so do not trust it. The answer to the browser waits for it, but not for long.
+   */
+  onProblem?: (visit: Visit, problem: Problem) => unknown;
 }
 
 export interface Bloodtrail {
@@ -65,6 +72,8 @@ export interface Bloodtrail {
 
 /** The largest batch the recorder may send. */
 const MAX_BODY = 4 * 1024 * 1024, DAY = 86400e3, SWEEP_EVERY = 60e3;
+/** How long `onProblem` may keep the browser waiting. A visitor who wrote something sees after 5 seconds that it has not arrived. */
+const PATIENCE = 2000;
 
 /** The address of a repo, from a short name or the address itself. */
 function repoOf(repo: string) {
@@ -102,7 +111,7 @@ async function readBody(request: Request): Promise<{ text: string; bytes: number
 }
 
 export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
-  const { storage, authorize, maxVisits = 500, maxVisitBytes = 20 * 1024 * 1024, sourceMap } = options;
+  const { storage, authorize, maxVisits = 500, maxVisitBytes = 20 * 1024 * 1024, sourceMap, onProblem } = options;
   if (typeof authorize !== 'function') throw new Error('bloodtrail: `authorize` is missing. It decides who may watch recordings, so there is no default.');
   const path = '/' + (options.path ?? '/api/bloodtrail').replace(/^\/+|\/+$/g, '');
   const origins = new Set((options.origins ?? []).map(origin => origin.replace(/\/+$/, '')));
@@ -127,6 +136,14 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     };
   }
 
+  /** Tells the app of problems. It is waited for, since a serverless function can be stopped once it has answered. What goes wrong there is not the recording's fault. */
+  async function tell(visit: Visit, problems: Problem[]) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const calls = problems.map(async problem => { try { await onProblem!(visit, problem); } catch (error) { console.error('bloodtrail: `onProblem` failed:', error); } });
+    await Promise.race([Promise.all(calls), new Promise<void>(done => { timer = setTimeout(done, PATIENCE); })]);
+    clearTimeout(timer);
+  }
+
   /** Browsers always send `Origin` with a POST, and pages cannot change it. */
   function maySend(request: Request, origin: string): boolean {
     if (origins.has(origin)) return true;
@@ -148,19 +165,23 @@ export function createBloodtrail(options: BloodtrailOptions): Bloodtrail {
     if (!batch) return answer(400);
     // Those that are not saved are for the recorder to hold on to, so they are there if something happens later.
     const waits = onlySteps(batch) && !(await settings()).keepSteps;
-    let full = false, isNew = false, held = false;
+    let full = false, isNew = false, held = false, news: [Visit, Problem[]] | null = null;
     await storage.update(batch.visit, found => {
       // This can run more than once.
-      full = false; isNew = !found; held = false;
+      full = false; isNew = !found; held = false; news = null;
       if (found?.keys.includes(batch.key)) return null;
       held = waits && (!found || isBare(found.visit));
       if (held) return null;
       full = (found?.bytes ?? 0) + body.bytes > maxVisitBytes;
       if (full) return null;
-      return { visit: addBatch(found, batch, Date.now(), body.bytes), batch: { key: batch.key, steps: batch.steps, events: batch.events } };
+      const next = addBatch(found, batch, Date.now(), body.bytes);
+      if (onProblem && !next.visit.trashed) news = [next.visit, newIn(next.visit, found?.visit)];
+      return { visit: next, batch: { key: batch.key, steps: batch.steps, events: batch.events } };
     });
     if (full) return answer(413);
     if (held) return answer(202);
+    // Before the sweep: if that fails the batch is sent again, and is then no news.
+    if (news) await tell(...news as [Visit, Problem[]]);
     if (isNew) await sweepSometimes();
     return answer(204);
   }

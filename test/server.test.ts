@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { createBloodtrail, fileStorage, toNode, type BloodtrailOptions, type Recording, type Storage, type Visit } from '../src/server/index.ts';
+import { createBloodtrail, fileStorage, toNode, type BloodtrailOptions, type Problem, type Recording, type Storage, type Visit } from '../src/server/index.ts';
 import { MAX_MARKS, wholeSince } from '../src/server/visits.ts';
 import { app, batch, folder, ID, OTHER, STEPS } from './helpers.ts';
 
@@ -273,4 +273,77 @@ test('the address of the repo goes along with a recording, and one that makes no
     assert.equal((await read()).repo, url);
   }
   for (const repo of ['app', 'javascript:alert(1)//a/b', 'https://github.com/you', 'you/app?x']) assert.throws(() => app(fileStorage('x'), { repo }), /repo/);
+});
+
+/** An app that writes down what it is told. */
+async function told(options: Partial<BloodtrailOptions> = {}) {
+  const news: (Problem & { visit: Visit })[] = [];
+  return { news, ...app(fileStorage(await folder()), { onProblem: (visit, problem) => { news.push({ ...problem, visit }); }, ...options }) };
+}
+const broke = (at: number, text: string) => ({ at, kind: 'error', text }), click = (at: number, text: string) => ({ at, kind: 'click', text });
+
+test('the app is told once of each problem in a visit', async () => {
+  const { send, news, read } = await told(), said = () => news.splice(0).map(p => [p.kind, p.text, p.after]);
+  const sent = batch('a1');
+  await send(sent);
+  assert.equal(news[0]!.visit.id, ID);
+  assert.deepEqual(said(), [['broke', 'card is undefined', 'Pay']]);
+  // The same batch again, the same error after another click, and what the visitor has to say about it.
+  await send(sent);
+  await send(batch('a2', { steps: [click(3000, 'Logo'), broke(3001, 'Uncaught card is undefined'), { at: 4000, kind: 'rage', text: 'Pay' }, { at: 5000, kind: 'report', text: 'it broke' }] }));
+  await send(batch('a3', { steps: [{ at: 6000, kind: 'page', text: '/' }, { at: 6001, kind: 'moment', text: 'paid' }, { at: 6002, kind: 'request', text: 'GET /x', status: 404 }] }));
+  assert.deepEqual(said(), []);
+  // Others, two of them at once.
+  await send(batch('a4', { steps: [click(7000, 'Save'), { at: 7001, kind: 'request', text: 'PUT /api/me', status: 503 }, broke(7002, 'what came of it'), { at: 9000, kind: 'rage', text: 'Menu' }] }));
+  assert.deepEqual(said(), [['broke', 'PUT /api/me answered 503', 'Save'], ['rage', 'Menu', '']]);
+  const { visit } = await read();
+  assert.deepEqual([visit.error, visit.errors, visit.rage, visit.more!.map(m => m.text)], ['card is undefined', 3, 'Pay', ['PUT /api/me answered 503', 'Menu']]);
+});
+
+test('a problem has the same id in every visit, and what was written has one of its own', async () => {
+  const { send, news } = await told();
+  await send(batch('a1', { steps: [broke(1, "Uncaught TypeError: Cannot read properties of null (reading 'vat') (app.js:3)")] }));
+  await send(batch('a1', { visit: OTHER, steps: [broke(1, "TypeError: null is not an object (evaluating 'o.vat')")] }));
+  await send(batch('a2', { visit: OTHER, steps: [broke(2, 'another')] }));
+  assert.match(news[0]!.id, /^[0-9a-f]{16}$/);
+  assert.equal(news[0]!.text, "TypeError: Cannot read properties of null (reading 'vat')");
+  assert.equal(news[0]!.id, news[1]!.id);
+  assert.notEqual(news[1]!.id, news[2]!.id);
+  const wrote = await told();
+  for (const visit of [ID, OTHER]) for (const key of ['a1', 'a2']) await wrote.send(batch(key, { visit, steps: [{ at: 1, kind: 'report', text: 'where is ' + visit[0] }] }));
+  assert.deepEqual(wrote.news.map(p => [p.kind, p.text, p.id]), [['wrote', 'where is 0', ID], ['wrote', 'where is f', OTHER]]);
+});
+
+test('a visit without a second problem has nothing more in it, and one with many stops at ten', async () => {
+  const { send, news, read } = await told();
+  await send(batch('a1'));
+  assert.ok(!('more' in (await read()).visit));
+  await send(batch('a2', { steps: Array.from({ length: 300 }, (_, i) => broke(3000 + i, 'error number ' + i)) }));
+  assert.equal((await read()).visit.more!.length, 9);
+  assert.equal(news.length, 10);
+});
+
+test('a visit in the trash, and a server without `onProblem`, tell nothing', async () => {
+  const { send, news, call, read } = await told();
+  await send(batch('a1', { steps: [] }));
+  await call('PATCH', '/visits/' + ID, { cookie: 'admin' }, '{"trashed":true}');
+  await send(batch('a2'));
+  assert.deepEqual([news.length, (await read()).visit.errors], [0, 1]);
+  const quiet = await told({ onProblem: undefined });
+  assert.equal((await quiet.send(batch('a1'))).status, 204);
+});
+
+test('an `onProblem` that fails or never ends does not cost the recording', async t => {
+  const said = t.mock.method(console, 'error', () => {});
+  for (const onProblem of [() => { throw new Error('no'); }, async () => { throw new Error('no'); }]) {
+    const { send, read } = await told({ onProblem });
+    assert.equal((await send(batch('a1'))).status, 204);
+    assert.equal((await read()).visit.errors, 1);
+  }
+  assert.equal(said.mock.callCount(), 2);
+  const { send, read } = await told({ onProblem: () => new Promise(() => {}) }), from = Date.now();
+  assert.equal((await send(batch('a1'))).status, 204);
+  const took = Date.now() - from;
+  assert.ok(took > 1900 && took < 3500, String(took));
+  assert.equal((await read()).visit.errors, 1);
 });

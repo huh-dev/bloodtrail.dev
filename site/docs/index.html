@@ -503,8 +503,34 @@ export const trail = createBloodtrail({
 <tr><th scope="row"><code>keepSteps</code></th><td>the dashboard’s setting</td><td><code>false</code> saves nothing of a visit with <a href="#record-only-the-moments">only steps</a>. Set here, it cannot be changed in the dashboard.</td></tr>
 <tr><th scope="row"><code>sourceMap(script)</code></th><td>none</td><td>Finds the <a href="#source-maps">source map</a> of a script.</td></tr>
 <tr><th scope="row"><code>repo</code></th><td>none</td><td>Your repo, such as <code>you/your-app</code> on GitHub, or its whole address. Adds a button that <a href="#why-it-broke">opens an issue</a>.</td></tr>
+<tr><th scope="row"><code>onProblem(visit, problem)</code></th><td>none</td><td>Called when something goes wrong, so you can <a href="#hear-of-a-problem">tell yourself</a>.</td></tr>
 </tbody>
 </table>
+<h4 id="hear-of-a-problem">Hear of a problem</h4>
+<p><code>onProblem</code> is called once for each problem in a visit, after it is saved. Send it on to Slack or by mail:</p>
+<figure class="code"><pre tabindex="0"><code>const told = new Map();
+
+createBloodtrail({
+  <i>// …</i>
+  async onProblem(visit, problem) {
+    <i>// At most once an hour for the same problem, however many visitors have it.</i>
+    if (Date.now() - (told.get(problem.id) ?? 0) &lt; 3600e3) return;
+    told.set(problem.id, Date.now());
+    await sendToSlack(`${problem.text} (visit ${visit.id})`); <i>// yours</i>
+  },
+});</code></pre></figure>
+<table>
+<thead><tr><th scope="col">In <code>problem</code></th><th scope="col">What it is</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>id</code></th><td>The same for the same problem in every visit and every browser. What a visitor wrote has an id of its own.</td></tr>
+<tr><th scope="row"><code>kind</code></th><td><code>broke</code>, <code>rage</code> when they kept clicking and nothing happened, or <code>wrote</code> when they wrote about a problem nothing else shows.</td></tr>
+<tr><th scope="row"><code>text</code></th><td>The error, what was clicked, or what the visitor wrote.</td></tr>
+<tr><th scope="row"><code>after</code></th><td>What was clicked just before it broke, or empty.</td></tr>
+</tbody>
+</table>
+<p>What someone writes after something broke belongs to that, and is not a second call. A visit tells of ten problems at most.</p>
+<p>With several servers, or on serverless hosting, keep <code>told</code> in your database. The server waits at most 2 seconds for <code>onProblem</code>, and an error in it never costs the recording.</p>
+<p>The text comes from a browser, and anyone can send a recording. Do not trust it, and escape it before you put it in a mail.</p>
 <h3 id="source-maps">Source maps</h3>
 <p>With source maps, an error shows your own file and line instead of the built one.</p>
 <p>Turn them on in your build, and say where the scripts are:</p>

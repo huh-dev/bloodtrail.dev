@@ -1,6 +1,6 @@
 // What went wrong in a visit, and when that is the same as in another. Shared by the server and the dashboard, so they count the same.
 import { isBreak, requestWords } from './broke.ts';
-import type { Step, Visit, Wrong } from './types.ts';
+import type { Problem, Step, Visit, Wrong } from './types.ts';
 
 /** A page that breaks in new ways all the time must not make the list of visits long. */
 const MAX_PROBLEMS = 10;
@@ -65,3 +65,17 @@ export const keyOf = ({ kind, text, after }: Wrong) => JSON.stringify(kind === '
 /** Whether a step is where this went wrong. */
 export const isWhere = (wrong: Wrong, s: Step) => wrong.kind === 'broke' ? isBreak(s) && same(wrong, { kind: 'broke', text: wordsOf(s), after: '' })
   : wrong.kind === 'rage' ? s.kind === 'rage' && s.text === wrong.text : s.kind === 'report';
+
+/** A short name for a key (FNV-1a), since a key has the whole error in it. */
+function short(key: string) {
+  let h = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(key)) h = BigInt.asUintN(64, (h ^ BigInt(byte)) * 0x100000001b3n);
+  return h.toString(16).padStart(16, '0');
+}
+
+/** The problems of a visit that were not in it before, for `onProblem`. */
+export function newIn(now: Visit, before: Visit | undefined): Problem[] {
+  const had = new Set(before ? problemsOf(before).map(keyOf) : []);
+  // What people write is never the same trouble, so there the visit is the name.
+  return problemsOf(now).filter(w => !had.has(keyOf(w))).map(w => ({ id: w.kind === 'wrote' ? now.id : short(keyOf(w)), ...w, text: w.kind === 'broke' ? messageOf(w.text) : w.text }));
+}
